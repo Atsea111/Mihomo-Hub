@@ -26,7 +26,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate:local": "wrangler d1 migrations apply mihomo-hub --local",
-    "db:migrate:remote:built": "npm run prepare:deploy && wrangler d1 migrations apply DB --remote --config dist/mihomo_profile_hub/wrangler.json",
+    "db:migrate:remote:built": "npm run prepare:deploy && wrangler d1 migrations apply DB --remote --config dist/mihomo_hub/wrangler.json",
     "db:migrate:remote": "npm run build && npm run db:migrate:remote:built",
     "cf-typegen": "wrangler types"
   },
