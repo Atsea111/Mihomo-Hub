@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ProfileDetail, ProfileStatus, ProfileSummary, TemplateInfo } from '../../shared/contracts'
 import { ProfileDialog } from '../components/ProfileDialog'
 import { ApiRequestError, api } from '../lib/api'
-import { copyText, formatBytes, formatDate, profileUrl, remainingDays } from '../lib/utils'
+import { copyText, formatBytes, formatDate, profileDisplayUrl, profileUrl, remainingDays } from '../lib/utils'
 
 type Filter = 'all' | ProfileStatus
 type Sort = 'newest' | 'requests' | 'expiry'
@@ -174,8 +174,8 @@ export function LinksPage() {
                 <span className={`status-badge status-${profile.status}`}>{statusLabels[profile.status]}</span>
               </div>
 
-              <button className="profile-url" onClick={() => void copy(profile)} title="复制完整链接">
-                <code>{profileUrl(profile)}</code>
+              <button className="profile-url" onClick={() => void copy(profile)} title="复制完整链接（Token 只在复制内容中显示）">
+                <code>{profileDisplayUrl(profile)}</code>
                 {copiedId === profile.id ? <Check size={16} /> : <Copy size={16} />}
               </button>
 
@@ -217,4 +217,3 @@ export function LinksPage() {
     </div>
   )
 }
-

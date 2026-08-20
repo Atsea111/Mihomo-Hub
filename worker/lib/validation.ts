@@ -3,7 +3,16 @@ import { RULE_TYPES } from '../../shared/contracts'
 import { isReservedPath } from '../../shared/reserved-paths'
 
 const configNamePattern = /^[\p{L}\p{N}_\- ]+$/u
-const slugPattern = /^[a-z0-9]{6}$/u
+const slugPattern = /^[a-z0-9]{5,32}$/u
+
+function isHttpUrlOrEmpty(value: string): boolean {
+  if (!value) return true
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol)
+  } catch {
+    return false
+  }
+}
 
 function isIpv4Cidr(value: string): boolean {
   const [address, prefix, extra] = value.split('/')
@@ -38,7 +47,7 @@ const subscriptionSchema = z.object({
     .trim()
     .max(4096, '订阅地址不能超过 4096 个字符')
     .url('请输入有效的订阅地址')
-    .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), '订阅地址必须使用 HTTP 或 HTTPS'),
+    .refine((value) => new URL(value).protocol === 'https:', '订阅地址必须使用 HTTPS'),
 })
 
 const customRuleSchema = z
@@ -78,18 +87,18 @@ export const profileInputSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .regex(slugPattern, '短码必须是 6 位小写英文或数字')
+      .regex(slugPattern, '短码必须是 5～32 位小写英文或数字')
       .refine((value) => !isReservedPath(value), '该短码属于系统保留路径或高风险弱短码，请更换'),
     tokenEnabled: z.boolean(),
-    token: z.string().trim().max(128, 'Token 不能超过 128 个字符').default(''),
+    token: z.string().trim().default(''),
     expirationMode: z.enum(['never', 'days']),
     expirationDays: z.number().int().min(1).max(3650).optional(),
     subscriptions: z.array(subscriptionSchema).min(1, '至少添加一个订阅').max(10, '最多添加 10 个订阅'),
     customRules: z.array(customRuleSchema).max(100, '个人规则最多 100 条').default([]),
   })
   .superRefine((input, context) => {
-    if (input.tokenEnabled && input.token.length < 6) {
-      context.addIssue({ code: 'custom', path: ['token'], message: '启用保护后 Token 至少需要 6 个字符' })
+    if (input.tokenEnabled && input.token.length < 10) {
+      context.addIssue({ code: 'custom', path: ['token'], message: '启用保护后 Token 至少需要 10 个字符' })
     }
     if (input.expirationMode === 'days' && input.expirationDays === undefined) {
       context.addIssue({ code: 'custom', path: ['expirationDays'], message: '请输入有效天数' })
@@ -107,21 +116,9 @@ export const settingsSchema = z.object({
   decoyUrl: z
     .string()
     .trim()
-    .url('请输入有效的伪装地址')
-    .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), '伪装地址必须使用 HTTP 或 HTTPS'),
+    .max(2048, '伪装地址不能超过 2048 个字符')
+    .refine(isHttpUrlOrEmpty, '伪装地址必须留空或使用 HTTP/HTTPS'),
   siteTitle: z.string().trim().min(1, '请输入站点名称').max(50, '站点名称不能超过 50 个字符'),
-  githubRepository: z
-    .string()
-    .trim()
-    .max(200, 'GitHub 仓库地址过长')
-    .transform((value) => value
-      .replace(/^https?:\/\/github\.com\//iu, '')
-      .replace(/\.git$/iu, '')
-      .replace(/^\/+|\/+$/gu, ''))
-    .refine(
-      (value) => value === '' || /^[a-z0-9](?:[a-z0-9-]{0,38})\/[a-z0-9._-]{1,100}$/iu.test(value),
-      '请填写 owner/repository 或完整 GitHub 仓库地址',
-    ),
 })
 
 export function zodErrorDetails(error: z.ZodError): Record<string, string[]> {

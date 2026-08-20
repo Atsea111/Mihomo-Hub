@@ -30,8 +30,8 @@ function blankInput(templates: TemplateInfo[]): ProfileInput {
     remark: '',
     templateId: templates.find((template) => template.compatible)?.id ?? 'config.yaml',
     slug: randomSlug(),
-    tokenEnabled: false,
-    token: '',
+    tokenEnabled: true,
+    token: randomToken(),
     expirationMode: 'never',
     expirationDays: 30,
     subscriptions: [{ name: '机场1', url: '' }],
@@ -59,12 +59,35 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
   const [error, setError] = useState('')
   const [details, setDetails] = useState<Record<string, string[]>>({})
   const [saving, setSaving] = useState(false)
+  const [randomizing, setRandomizing] = useState(false)
 
   useEffect(() => {
     setForm(profile ? inputFromProfile(profile) : blankInput(templates))
     setError('')
     setDetails({})
+    if (profile) return
+    let cancelled = false
+    api.randomSlug()
+      .then(({ slug }) => {
+        if (!cancelled) setForm((current) => ({ ...current, slug }))
+      })
+      .catch(() => undefined)
+    return () => { cancelled = true }
   }, [profile, templates])
+
+  async function replaceWithRandomSlug() {
+    setRandomizing(true)
+    setError('')
+    setDetails({})
+    try {
+      const { slug } = await api.randomSlug()
+      setForm((current) => ({ ...current, slug }))
+    } catch (caught) {
+      setError(caught instanceof ApiRequestError ? caught.message : '随机短码生成失败')
+    } finally {
+      setRandomizing(false)
+    }
+  }
 
   const template = useMemo(
     () => templates.find((candidate) => candidate.id === form.templateId) ?? templates[0],
@@ -134,19 +157,13 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
 
         <form onSubmit={submit}>
           <div className="dialog-body">
-            {error && (
-              <div className="form-error form-error-block" role="alert">
-                <strong>{error}</strong>
-                {detailMessages.length > 0 && <ul>{detailMessages.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>}
-              </div>
-            )}
-
             <FormSection number="1" title="配置文件名" description="用于后台显示和 YAML 响应文件名。" icon={<FileText size={18} />}>
               <label>文件名<span className="required">*</span></label>
               <div className="suffix-input">
-                <input value={form.configName} maxLength={80} placeholder="例如：home" onChange={(event) => setForm({ ...form, configName: event.target.value })} />
+                <input aria-invalid={Boolean(details.configName)} value={form.configName} maxLength={80} placeholder="例如：home" onChange={(event) => setForm({ ...form, configName: event.target.value })} />
                 <span>.yaml</span>
               </div>
+              {details.configName?.[0] && <small className="field-warning" role="alert">{details.configName[0]}</small>}
             </FormSection>
 
             <FormSection number="2" title="备注" description="仅供后台查找和区分，不会写入配置文件。" icon={<FileText size={18} />}>
@@ -157,13 +174,14 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
 
             <FormSection number="3" title="配置模板" description="仓库模板更新不会自动改变已经生成的配置。" icon={<ChevronDown size={18} />}>
               <label>模板<span className="required">*</span></label>
-              <select value={form.templateId} onChange={(event) => setForm({ ...form, templateId: event.target.value })}>
+              <select aria-invalid={Boolean(details.templateId)} value={form.templateId} onChange={(event) => setForm({ ...form, templateId: event.target.value })}>
                 {templates.map((candidate) => (
                   <option key={candidate.id} value={candidate.id} disabled={!candidate.compatible}>
                     {candidate.name}{candidate.compatible ? '' : '（缺少生成标记）'}
                   </option>
                 ))}
               </select>
+              {details.templateId?.[0] && <small className="field-warning" role="alert">{details.templateId[0]}</small>}
             </FormSection>
 
             <FormSection number="4" title="机场订阅" description="默认一组，最多添加 10 个机场；名称不能重复。" icon={<Link2 size={18} />}>
@@ -179,36 +197,51 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
                       )}
                     </div>
                     <div className="two-column">
-                      <div><label>机场名称</label><input value={subscription.name} maxLength={40} placeholder={`机场${index + 1}`} onChange={(event) => updateSubscription(index, { name: event.target.value })} /></div>
-                      <div><label>订阅地址</label><input type="url" value={subscription.url} placeholder="https://example.com/subscribe?..." onChange={(event) => updateSubscription(index, { url: event.target.value })} /></div>
+                      <div>
+                        <label>机场名称</label>
+                        <input aria-invalid={Boolean(details[`subscriptions.${index}.name`])} value={subscription.name} maxLength={40} placeholder={`机场${index + 1}`} onChange={(event) => updateSubscription(index, { name: event.target.value })} />
+                        {details[`subscriptions.${index}.name`]?.[0] && <small className="field-warning" role="alert">{details[`subscriptions.${index}.name`][0]}</small>}
+                      </div>
+                      <div>
+                        <label>订阅地址</label>
+                        <input aria-invalid={Boolean(details[`subscriptions.${index}.url`])} type="url" value={subscription.url} placeholder="https://example.com/subscribe?..." onChange={(event) => updateSubscription(index, { url: event.target.value })} />
+                        {details[`subscriptions.${index}.url`]?.[0] && <small className="field-warning" role="alert">{details[`subscriptions.${index}.url`][0]}</small>}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
+              {details.subscriptions?.[0] && <small className="field-warning" role="alert">{details.subscriptions[0]}</small>}
               <button className="button button-secondary" type="button" disabled={form.subscriptions.length >= 10} onClick={() => setForm({ ...form, subscriptions: [...form.subscriptions, { name: `机场${form.subscriptions.length + 1}`, url: '' }] })}>
                 <Plus size={16} /> 添加订阅
               </button>
             </FormSection>
 
-            <FormSection number="5" title="配置短码" description="固定 6 位小写英文或数字，创建时会检查是否重复。" icon={<Route size={18} />}>
+            <FormSection number="5" title="配置短码" description="随机生成 6 位且自动避开已用短码；手动填写支持 5～32 位。" icon={<Route size={18} />}>
               <label>配置链接<span className="required">*</span></label>
               <div className="path-input">
                 <span>{window.location.origin}/m/</span>
-                <input aria-invalid={Boolean(slugWarning)} aria-describedby={slugWarning ? 'slug-warning' : undefined} value={form.slug} minLength={6} maxLength={6} pattern="[a-z0-9]{6}" onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9]/gu, '').slice(0, 6) })} />
-                <button className="icon-button" type="button" title="重新随机" onClick={() => setForm({ ...form, slug: randomSlug() })}><RefreshCw size={17} /></button>
+                <input aria-invalid={Boolean(slugWarning || details.slug)} aria-describedby={slugWarning || details.slug ? 'slug-warning' : undefined} value={form.slug} minLength={5} maxLength={32} pattern="[a-z0-9]{5,32}" onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9]/gu, '').slice(0, 32) })} />
+                <button className="icon-button" disabled={randomizing} type="button" title="生成未使用的随机短码" onClick={() => void replaceWithRandomSlug()}><RefreshCw className={randomizing ? 'spin' : undefined} size={17} /></button>
               </div>
-              {slugWarning && <small id="slug-warning" className="field-warning" role="alert">{slugWarning}</small>}
+              {(slugWarning || details.slug?.[0]) && <small id="slug-warning" className="field-warning" role="alert">{slugWarning || details.slug?.[0]}</small>}
             </FormSection>
 
-            <FormSection number="6" title="Token 访问保护" description="开启后，只有携带正确 Token 的地址才能获取 YAML。" icon={<KeyRound size={18} />}>
+            <FormSection number="6" title="Token 访问保护" description="默认开启；只有携带正确 Token 的地址才能获取 YAML。" icon={<KeyRound size={18} />}>
               <label className="switch-row">
-                <span><strong>启用 Token 保护</strong><small>修改 Token 后旧地址立即失效</small></span>
-                <input type="checkbox" checked={form.tokenEnabled} onChange={(event) => setForm({ ...form, tokenEnabled: event.target.checked, token: event.target.checked && !form.token ? randomToken() : form.token })} />
+                <span><strong>启用 Token 保护</strong><small>推荐保持开启；修改 Token 后旧地址立即失效</small></span>
+                <input type="checkbox" checked={form.tokenEnabled} onChange={(event) => {
+                  const enabled = event.target.checked
+                  setForm((current) => ({ ...current, tokenEnabled: enabled, token: enabled && !current.token ? randomToken() : current.token }))
+                }} />
               </label>
+              {!form.tokenEnabled && <div className="security-notice" role="note">关闭 Token 后，任何获得或猜到短码的人都可以直接下载此配置。</div>}
               <div className="token-input">
-                <input disabled={!form.tokenEnabled} value={form.token} maxLength={128} placeholder="开启后输入或随机生成" onChange={(event) => setForm({ ...form, token: event.target.value })} />
+                <input disabled={!form.tokenEnabled} aria-invalid={Boolean(details.token)} value={form.token} minLength={10} placeholder="至少 10 个字符" onChange={(event) => setForm({ ...form, token: event.target.value })} />
                 <button className="button button-secondary" disabled={!form.tokenEnabled} type="button" onClick={() => setForm({ ...form, token: randomToken() })}><RefreshCw size={15} /> 随机</button>
               </div>
+              {details.token?.[0] && <small className="field-warning" role="alert">{details.token[0]}</small>}
+              {form.tokenEnabled && <small className="security-tip">为了安全，建议使用更长并增加字母、数字和符号的复杂度；具体内容由你决定。</small>}
             </FormSection>
 
             <FormSection number="7" title="到期时间" description="到期后停止返回 YAML，后台数据和统计仍然保留。" icon={<CalendarClock size={18} />}>
@@ -223,9 +256,10 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
                 </label>
               </div>
               <div className="days-input">
-                <input type="number" min={1} max={3650} disabled={form.expirationMode !== 'days'} value={form.expirationDays ?? 30} onChange={(event) => setForm({ ...form, expirationDays: Number(event.target.value) })} />
+                <input aria-invalid={Boolean(details.expirationDays)} type="number" min={1} max={3650} disabled={form.expirationMode !== 'days'} value={form.expirationDays ?? 30} onChange={(event) => setForm({ ...form, expirationDays: Number(event.target.value) })} />
                 <span>天</span>
               </div>
+              {details.expirationDays?.[0] && <small className="field-warning" role="alert">{details.expirationDays[0]}</small>}
             </FormSection>
 
             <FormSection number="8" title="个人规则" description="按顺序插入 rules 顶部；IP 规则自动附加 no-resolve。" icon={<Route size={18} />}>
@@ -250,10 +284,18 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
           </div>
 
           <footer className="dialog-footer">
-            <button className="button button-secondary" type="button" onClick={onClose}>取消</button>
-            <button className="button button-primary" type="submit" disabled={saving}>
-              {saving && <LoaderCircle className="spin" size={16} />}{profile ? '保存并重新生成' : '创建配置链接'}
-            </button>
+            {error && (
+              <div className="dialog-footer-error" role="alert">
+                <strong>{error}</strong>
+                {detailMessages.length > 0 && <span>{detailMessages[0]}{detailMessages.length > 1 ? `，另有 ${detailMessages.length - 1} 项错误` : ''}</span>}
+              </div>
+            )}
+            <div className="dialog-footer-actions">
+              <button className="button button-secondary" type="button" onClick={onClose}>取消</button>
+              <button className="button button-primary" type="submit" disabled={saving}>
+                {saving && <LoaderCircle className="spin" size={16} />}{profile ? '保存并重新生成' : '创建配置链接'}
+              </button>
+            </div>
           </footer>
         </form>
       </section>

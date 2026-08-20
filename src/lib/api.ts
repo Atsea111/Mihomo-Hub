@@ -19,13 +19,19 @@ export class ApiRequestError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: {
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        'X-Mihomo-Hub': '1',
+        ...init?.headers,
+      },
+    })
+  } catch {
+    throw new ApiRequestError('无法连接到服务器，请检查网络后重试', 0)
+  }
   const payload = (await response.json().catch(() => ({}))) as T & ApiError
   if (!response.ok) throw new ApiRequestError(payload.error || `请求失败 (${response.status})`, response.status, payload.details)
   return payload
@@ -38,6 +44,7 @@ export const api = {
   logout: () => request<{ ok: true }>('/api/auth/logout', { method: 'POST' }),
   templates: () => request<{ templates: TemplateInfo[] }>('/api/templates'),
   profiles: () => request<{ profiles: ProfileSummary[] }>('/api/profiles'),
+  randomSlug: (length = 6) => request<{ slug: string }>(`/api/profiles/random-slug?length=${length}`),
   profile: (id: string) => request<{ profile: ProfileDetail }>(`/api/profiles/${encodeURIComponent(id)}`),
   createProfile: (input: ProfileInput) =>
     request<{ profile: ProfileDetail }>('/api/profiles', { method: 'POST', body: JSON.stringify(input) }),
@@ -58,4 +65,3 @@ export const api = {
   saveSettings: (settings: SiteSettings) =>
     request<{ settings: SiteSettings }>('/api/settings', { method: 'PUT', body: JSON.stringify(settings) }),
 }
-

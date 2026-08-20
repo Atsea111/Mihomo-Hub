@@ -1,9 +1,9 @@
-import { BarChart3, ChevronRight, FileSliders, Link2, LogOut, Menu, Route, Settings, Star, X } from 'lucide-react'
+import { BarChart3, ChevronRight, FileSliders, Link2, LogOut, Menu, Route, Settings, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import type { SiteSettings } from '../../shared/contracts'
 import { api } from '../lib/api'
-import { GitHubIcon } from './GitHubIcon'
+import { ProjectGitHubButton } from './ProjectGitHubButton'
 
 interface DashboardLayoutProps {
   children: ReactNode
@@ -27,9 +27,7 @@ export function DashboardLayout({ children, onLogout }: DashboardLayoutProps) {
   const [settings, setSettings] = useState<SiteSettings>({
     decoyUrl: '',
     siteTitle: 'Mihomo Hub',
-    githubRepository: 'Atsea111/Mihomo-Hub',
   })
-  const [stars, setStars] = useState<number | null>(null)
   const location = useLocation()
   const title = titles[location.pathname] ?? '控制台'
 
@@ -44,37 +42,12 @@ export function DashboardLayout({ children, onLogout }: DashboardLayoutProps) {
     document.title = `${title} · ${settings.siteTitle}`
   }, [settings.siteTitle, title])
 
-  useEffect(() => {
-    setStars(null)
-    if (!settings.githubRepository) return
-    const [owner, repository] = settings.githubRepository.split('/')
-    if (!owner || !repository) return
-    const controller = new AbortController()
-    fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal: controller.signal,
-    })
-      .then(async (response): Promise<{ stargazers_count?: unknown }> => {
-        if (!response.ok) throw new Error('GitHub request failed')
-        return response.json() as Promise<{ stargazers_count?: unknown }>
-      })
-      .then((data) => {
-        if (typeof data.stargazers_count === 'number') setStars(data.stargazers_count)
-      })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [settings.githubRepository])
-
-  const repositoryUrl = settings.githubRepository
-    ? `https://github.com/${settings.githubRepository}`
-    : ''
-
   return (
     <div className="dashboard-shell">
       {mobileOpen && <button className="sidebar-backdrop" aria-label="关闭导航" onClick={() => setMobileOpen(false)} />}
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-head">
-          <a className="brand" href="/config/links">
+          <a className="brand" href="/" aria-label="返回主域名首页">
             <span className="brand-mark"><Route size={18} /></span>
             <span>{settings.siteTitle}</span>
           </a>
@@ -115,17 +88,7 @@ export function DashboardLayout({ children, onLogout }: DashboardLayoutProps) {
           <ChevronRight size={15} className="header-chevron" />
           <strong>{title}</strong>
           <span className="header-spacer" />
-          {repositoryUrl ? (
-            <a className="github-button" href={repositoryUrl} target="_blank" rel="noreferrer" title="在 GitHub 查看项目">
-              <GitHubIcon size={17} />
-              <span className="github-label">GitHub</span>
-              <span className="github-stars"><Star size={13} />{stars === null ? 'Star' : stars.toLocaleString('en-US')}</span>
-            </a>
-          ) : (
-            <NavLink className="github-button github-button-unset" to="/config/settings#github-repository" title="设置 GitHub 项目地址">
-              <GitHubIcon size={17} /><span className="github-label">设置 GitHub</span>
-            </NavLink>
-          )}
+          <ProjectGitHubButton />
         </header>
         <main className="dashboard-content">{children}</main>
       </div>

@@ -6,8 +6,8 @@ const validInput = {
   remark: 'OpenWrt',
   templateId: 'config.yaml',
   slug: 'abc123',
-  tokenEnabled: false,
-  token: '',
+  tokenEnabled: true,
+  token: 'N7!qL2@vR9#xT4$mW8%kC3&pH6*zB5+y',
   expirationMode: 'never' as const,
   expirationDays: 30,
   subscriptions: [{ name: '机场1', url: 'https://example.com/sub' }],
@@ -20,14 +20,32 @@ describe('profile validation', () => {
     expect(result.configName).toBe('家庭配置')
   })
 
-  it('requires a token when protection is enabled', () => {
-    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: true, token: '123' }).success).toBe(false)
+  it('requires at least 10 characters when Token protection is enabled', () => {
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: true, token: '123456789' }).success).toBe(false)
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: true, token: '1234567890' }).success).toBe(true)
+  })
+
+  it('does not impose character-composition rules on a 10-character Token', () => {
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: true, token: 'aaaaaaaaaa' }).success).toBe(true)
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: true, token: '符号 token !!!' }).success).toBe(true)
   })
 
   it('rejects reserved system paths and obvious weak codes', () => {
     expect(profileInputSchema.safeParse({ ...validInput, slug: 'static' }).success).toBe(false)
     expect(profileInputSchema.safeParse({ ...validInput, slug: '123456' }).success).toBe(false)
     expect(profileInputSchema.safeParse({ ...validInput, slug: 'abc123' }).success).toBe(true)
+  })
+
+  it('accepts manual slugs from 5 to 32 characters and rejects values outside that range', () => {
+    expect(profileInputSchema.safeParse({ ...validInput, slug: 'abcde' }).success).toBe(true)
+    expect(profileInputSchema.safeParse({ ...validInput, slug: 'a'.repeat(32) }).success).toBe(true)
+    expect(profileInputSchema.safeParse({ ...validInput, slug: 'abcd' }).success).toBe(false)
+    expect(profileInputSchema.safeParse({ ...validInput, slug: 'a'.repeat(33) }).success).toBe(false)
+  })
+
+  it('allows a manually chosen short slug when Token protection is disabled', () => {
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: false, token: '', slug: 'abc123' }).success).toBe(true)
+    expect(profileInputSchema.safeParse({ ...validInput, tokenEnabled: false, token: '', slug: 'abcde' }).success).toBe(true)
   })
 
   it('requires expiration days in days mode', () => {
@@ -38,6 +56,13 @@ describe('profile validation', () => {
     expect(profileInputSchema.safeParse({
       ...validInput,
       subscriptions: [validInput.subscriptions[0], { name: '机场1', url: 'https://two.example/sub' }],
+    }).success).toBe(false)
+  })
+
+  it('rejects cleartext HTTP subscription URLs', () => {
+    expect(profileInputSchema.safeParse({
+      ...validInput,
+      subscriptions: [{ name: '机场1', url: 'http://example.com/sub' }],
     }).success).toBe(false)
   })
 
@@ -64,25 +89,22 @@ describe('profile validation', () => {
 })
 
 describe('site settings validation', () => {
-  it('normalizes a full GitHub URL to owner/repository', () => {
+  it('allows the decoy URL to be empty so the project homepage is shown', () => {
     const settings = settingsSchema.parse({
-      decoyUrl: 'https://example.com/',
+      decoyUrl: '',
       siteTitle: 'Mihomo Hub',
-      githubRepository: 'https://github.com/example/mihomo-hub.git',
     })
-    expect(settings.githubRepository).toBe('example/mihomo-hub')
+    expect(settings.decoyUrl).toBe('')
   })
 
-  it('allows an empty repository and rejects unrelated URLs', () => {
+  it('accepts HTTP decoy URLs and rejects unrelated protocols', () => {
     expect(settingsSchema.safeParse({
       decoyUrl: 'https://example.com/',
       siteTitle: 'Mihomo Hub',
-      githubRepository: '',
     }).success).toBe(true)
     expect(settingsSchema.safeParse({
-      decoyUrl: 'https://example.com/',
+      decoyUrl: 'javascript:alert(1)',
       siteTitle: 'Mihomo Hub',
-      githubRepository: 'https://example.com/not-github',
     }).success).toBe(false)
   })
 })

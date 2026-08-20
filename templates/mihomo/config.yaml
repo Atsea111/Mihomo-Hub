@@ -49,8 +49,8 @@ proxies:
 #
 # 参数说明：
 #   mixed-port：HTTP 与 SOCKS5 混合端口。
-#   allow-lan：允许局域网设备使用代理。
-#   bind-address："*" 表示监听所有网卡。
+#   allow-lan：默认关闭，避免同一网络中的其他设备直接使用代理。
+#   bind-address：默认仅监听本机；确需共享时请同时配置认证和防火墙。
 #   ipv6：是否处理 IPv6。
 #   unified-delay：统一不同协议的延迟计算方式。
 #   tcp-concurrent：并发建立 TCP 连接。
@@ -60,8 +60,8 @@ proxies:
 #   profile：保存策略选择和 Fake-IP 映射。
 #
 mixed-port: 7890
-allow-lan: true
-bind-address: "*"
+allow-lan: false
+bind-address: "127.0.0.1"
 ipv6: false
 unified-delay: true
 tcp-concurrent: true
@@ -301,48 +301,48 @@ rule-anchor:
 
 rule-providers:
   # Fake-IP 与局域网
-  fakeipfilter_domain: {<<: *domain, url: "https://raw.githubusercontent.com/wwqgtxx/clash-rules/release/fakeip-filter.mrs"}
-  private_domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"}
-  private_ip: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs"}
+  fakeipfilter_domain: {<<: *domain, url: "https://raw.githubusercontent.com/wwqgtxx/clash-rules/5b5c03f0ffe1d702a1b9b4ef5c7b3a3e729910b4/fakeip-filter.mrs"}
+  private_domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/private.mrs"}
+  private_ip: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geoip/private.mrs"}
 
   # AI
-  AI-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/AI.list"}
-  AI-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs"}
+  AI-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/AI.list"}
+  AI-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/category-ai-!cn.mrs"}
 
   # 大陆外
-  Global-Telegram-Domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"}
-  Global-Telegram-IP: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs"}
-  Global-ProxyMedia: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ProxyMedia.list"}
-  Global-ForeignCommon: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ForeignCommon.list"}
-  Global-Check: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/refs/heads/main/list/Check.list"}
-  Global-LianduProxy: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/refs/heads/main/list/Proxy.list"}
-  Global-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/Global.list"}
-  Global-GeolocationNotCN: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs"}
+  Global-Telegram-Domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/telegram.mrs"}
+  Global-Telegram-IP: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geoip/telegram.mrs"}
+  Global-ProxyMedia: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ProxyMedia.list"}
+  Global-ForeignCommon: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ForeignCommon.list"}
+  Global-Check: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/3fa176d30b02f2f105ee3de9a5126bdd47b5e0f5/list/Check.list"}
+  Global-LianduProxy: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/3fa176d30b02f2f105ee3de9a5126bdd47b5e0f5/list/Proxy.list"}
+  Global-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/Global.list"}
+  Global-GeolocationNotCN: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/geolocation-!cn.mrs"}
 
   # 游戏
-  Game-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Steam.list"}
-  Game-Epic: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Epic.list"}
-  Game-Origin: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Origin.list"}
-  Game-Sony: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Sony.list"}
-  Game-Nintendo: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Nintendo.list"}
+  Game-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/Steam.list"}
+  Game-Epic: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/Epic.list"}
+  Game-Origin: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/Origin.list"}
+  Game-Sony: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/Sony.list"}
+  Game-Nintendo: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/Nintendo.list"}
 
   # 国内
-  CN-Download: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Download.list"}
-  CN-Google: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/GoogleCN.list"}
-  CN-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/SteamCN.list"}
-  CN-Media: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaMedia.list"}
-  CN-NAS: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaNas.list"}
-  CN-Minor: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaMinor.list"}
-  CN-LAN: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/LocalAreaNetwork.list"}
-  CN-AI: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaAI.list"}
-  CN-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"}
-  CN-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"}
+  CN-Download: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Download.list"}
+  CN-Google: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/GoogleCN.list"}
+  CN-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/Ruleset/SteamCN.list"}
+  CN-Media: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ChinaMedia.list"}
+  CN-NAS: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ChinaNas.list"}
+  CN-Minor: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ChinaMinor.list"}
+  CN-LAN: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/LocalAreaNetwork.list"}
+  CN-AI: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/ChinaAI.list"}
+  CN-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/cn.mrs"}
+  CN-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geoip/cn.mrs"}
 
   # 广告与 Adobe
-  Reject-AD: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanAD.list"}
-  Reject-Adobe: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/Adobe.list"}
+  Reject-AD: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/d1741176b528e92350cbf35688c5a2429262daf2/Clash/BanAD.list"}
+  Reject-Adobe: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/Adobe.list"}
 
   # 苹果
-  Apple-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/apple.list"}
-  Apple-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs"}
-  Apple-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/apple.mrs"}
+  Apple-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/8d08ba76c13ebc492b5232b6a21cb315932115b8/list/apple.list"}
+  Apple-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo/geosite/apple.mrs"}
+  Apple-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/8d7ab039b313617c66969fa15c1490f2646e6650/geo-lite/geoip/apple.mrs"}

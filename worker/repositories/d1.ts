@@ -9,9 +9,9 @@ import type {
 } from '../../shared/contracts'
 import type { ProfileRepository, ProfileRow, PublishedProfile, StoredProfileInput } from '../types'
 import { decryptText, encryptText, signValue } from '../lib/crypto'
+import { DEFAULT_SITE_TITLE } from '../../shared/site-config'
 
 const OWNER_ID = 'local-admin'
-const DEFAULT_GITHUB_REPOSITORY = 'Atsea111/Mihomo-Hub'
 
 interface ProfileListRow extends ProfileRow {
   subscription_count: number
@@ -149,9 +149,9 @@ export class D1ProfileRepository implements ProfileRepository {
         .prepare(
           `INSERT INTO profiles (
             id, owner_id, config_name, output_filename, remark, slug, template_id, template_hash,
-            token_enabled, token_digest, token_ciphertext, expiration_mode, expires_at, enabled,
+            token_enabled, token_digest, token_ciphertext, credential_version, expiration_mode, expires_at, enabled,
             rendered_yaml_ciphertext, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -212,7 +212,7 @@ export class D1ProfileRepository implements ProfileRepository {
         .prepare(
           `UPDATE profiles SET
             config_name = ?, output_filename = ?, remark = ?, slug = ?, template_id = ?, template_hash = ?,
-            token_enabled = ?, token_digest = ?, token_ciphertext = ?, expiration_mode = ?, expires_at = ?,
+            token_enabled = ?, token_digest = ?, token_ciphertext = ?, credential_version = 1, expiration_mode = ?, expires_at = ?,
             rendered_yaml_ciphertext = ?, updated_at = ?
           WHERE id = ? AND owner_id = ? AND deleted_at IS NULL`,
         )
@@ -258,8 +258,12 @@ export class D1ProfileRepository implements ProfileRepository {
 
   async setEnabled(ownerId: string, id: string, enabled: boolean): Promise<boolean> {
     const result = await this.db
-      .prepare('UPDATE profiles SET enabled = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND deleted_at IS NULL')
-      .bind(enabled ? 1 : 0, nowIso(), id, ownerId)
+      .prepare(
+        `UPDATE profiles SET enabled = ?, updated_at = ?
+         WHERE id = ? AND owner_id = ? AND deleted_at IS NULL
+           AND (? = 0 OR credential_version = 1)`,
+      )
+      .bind(enabled ? 1 : 0, nowIso(), id, ownerId, enabled ? 1 : 0)
       .run()
     return (result.meta.changes ?? 0) > 0
   }
@@ -276,7 +280,7 @@ export class D1ProfileRepository implements ProfileRepository {
   async getPublished(slug: string): Promise<PublishedProfile | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, config_name, output_filename, token_enabled, token_digest, expires_at, enabled, rendered_yaml_ciphertext
+        `SELECT id, config_name, output_filename, token_enabled, token_digest, credential_version, expires_at, enabled, rendered_yaml_ciphertext
          FROM profiles WHERE slug = ? COLLATE NOCASE AND deleted_at IS NULL LIMIT 1`,
       )
       .bind(slug)
@@ -286,6 +290,7 @@ export class D1ProfileRepository implements ProfileRepository {
         output_filename: string
         token_enabled: number
         token_digest: string | null
+        credential_version: number
         expires_at: string | null
         enabled: number
         rendered_yaml_ciphertext: string
@@ -297,6 +302,7 @@ export class D1ProfileRepository implements ProfileRepository {
       outputFilename: row.output_filename,
       tokenEnabled: Boolean(row.token_enabled),
       tokenDigest: row.token_digest,
+      credentialVersion: row.credential_version,
       expiresAt: row.expires_at,
       enabled: Boolean(row.enabled),
       renderedYamlCiphertext: row.rendered_yaml_ciphertext,
@@ -410,30 +416,33 @@ export class D1ProfileRepository implements ProfileRepository {
     }
   }
 
-  async getSettings(ownerId: string, fallbackDecoyUrl: string): Promise<SiteSettings> {
+  async getSettings(ownerId: string): Promise<SiteSettings> {
     const row = await this.db
-      .prepare('SELECT decoy_url, site_title, github_repository FROM site_settings WHERE owner_id = ?')
+      .prepare('SELECT decoy_url, site_title FROM site_settings WHERE owner_id = ?')
       .bind(ownerId)
-      .first<{ decoy_url: string | null; site_title: string; github_repository: string }>()
+      .first<{ decoy_url: string | null; site_title: string }>()
     return {
-      decoyUrl: row?.decoy_url || fallbackDecoyUrl,
-      siteTitle: row?.site_title || 'Mihomo Hub',
-      githubRepository: row?.github_repository || DEFAULT_GITHUB_REPOSITORY,
+      decoyUrl: row?.decoy_url ?? '',
+      siteTitle: row?.site_title || DEFAULT_SITE_TITLE,
     }
   }
 
   async saveSettings(ownerId: string, settings: SiteSettings): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO site_settings (owner_id, decoy_url, site_title, github_repository, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(owner_id) DO UPDATE SET
-           decoy_url = excluded.decoy_url,
-           site_title = excluded.site_title,
-           github_repository = excluded.github_repository,
-           updated_at = excluded.updated_at`,
-      )
-      .bind(ownerId, settings.decoyUrl, settings.siteTitle, settings.githubRepository, nowIso())
-      .run()
+    const now = nowIso()
+    await this.db.batch([
+      this.db
+        .prepare('INSERT OR IGNORE INTO users (id, role, created_at) VALUES (?, ?, ?)')
+        .bind(ownerId, 'admin', now),
+      this.db
+        .prepare(
+          `INSERT INTO site_settings (owner_id, decoy_url, site_title, updated_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(owner_id) DO UPDATE SET
+             decoy_url = excluded.decoy_url,
+             site_title = excluded.site_title,
+             updated_at = excluded.updated_at`,
+        )
+        .bind(ownerId, settings.decoyUrl || null, settings.siteTitle, now),
+    ])
   }
 }
 

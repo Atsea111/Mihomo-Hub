@@ -3,4 +3,5 @@
 # Production values must be Cloudflare Worker Secrets, not plaintext vars.
 ADMIN_PASSWORD=
 APP_SECRET=
-DECOY_URL=https://www.cloudflare.com/
+# Keep false unless a trusted LAN/Docker test must use http://192.168.x.x.
+ALLOW_INSECURE_LAN_DEV=false

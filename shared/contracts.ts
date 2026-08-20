@@ -98,7 +98,6 @@ export interface AnalyticsData {
 export interface SiteSettings {
   decoyUrl: string
   siteTitle: string
-  githubRepository: string
 }
 
 export interface ApiError {

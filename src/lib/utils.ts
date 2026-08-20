@@ -1,27 +1,34 @@
 import type { ProfileSummary } from '../../shared/contracts'
-import { isReservedPath } from '../../shared/reserved-paths'
+import { randomSlug } from '../../shared/slug'
 
-const SLUG_ALPHABET = 'abcdefghijkmnopqrstuvwxyz23456789'
 const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
 
 export function randomString(length: number, alphabet: string): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(length))
-  return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join('')
+  let result = ''
+  const ceiling = Math.floor(256 / alphabet.length) * alphabet.length
+  while (result.length < length) {
+    const bytes = crypto.getRandomValues(new Uint8Array(length - result.length + 4))
+    for (const byte of bytes) {
+      if (byte >= ceiling) continue
+      result += alphabet[byte % alphabet.length]
+      if (result.length === length) break
+    }
+  }
+  return result
 }
 
-export function randomSlug(): string {
-  let slug: string
-  do {
-    slug = randomString(6, SLUG_ALPHABET)
-  } while (isReservedPath(slug))
-  return slug
-}
-export const randomToken = (): string => randomString(24, TOKEN_ALPHABET)
+export { randomSlug }
+export const randomToken = (): string => randomString(32, TOKEN_ALPHABET)
 
 export function profileUrl(profile: Pick<ProfileSummary, 'slug' | 'tokenEnabled' | 'token'>): string {
   const url = new URL(`/m/${profile.slug}`, window.location.origin)
   if (profile.tokenEnabled && profile.token) url.searchParams.set('token', profile.token)
   return url.toString()
+}
+
+export function profileDisplayUrl(profile: Pick<ProfileSummary, 'slug' | 'tokenEnabled'>): string {
+  const url = new URL(`/m/${profile.slug}`, window.location.origin)
+  return profile.tokenEnabled ? `${url.toString()}?token=••••••••` : url.toString()
 }
 
 export function formatDate(value: string | null, includeTime = true): string {

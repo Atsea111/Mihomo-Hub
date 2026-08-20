@@ -13,7 +13,15 @@ export interface Env {
   ASSETS: Fetcher
   ADMIN_PASSWORD?: string
   APP_SECRET?: string
-  DECOY_URL?: string
+  ALLOW_INSECURE_LAN_DEV?: string
+  LOGIN_RATE_LIMIT: RateLimit
+  LOGIN_GLOBAL_RATE_LIMIT: RateLimit
+  PUBLIC_RATE_LIMIT: RateLimit
+  PUBLIC_GLOBAL_RATE_LIMIT: RateLimit
+  HOME_GLOBAL_RATE_LIMIT: RateLimit
+  STATS_WRITE_RATE_LIMIT: RateLimit
+  STATS_FAILURE_RATE_LIMIT: RateLimit
+  STATS_GLOBAL_RATE_LIMIT: RateLimit
 }
 
 export interface ProfileRow {
@@ -28,6 +36,7 @@ export interface ProfileRow {
   token_enabled: number
   token_digest: string | null
   token_ciphertext: string | null
+  credential_version: number
   expiration_mode: ExpirationMode
   expires_at: string | null
   enabled: number
@@ -43,6 +52,7 @@ export interface PublishedProfile {
   outputFilename: string
   tokenEnabled: boolean
   tokenDigest: string | null
+  credentialVersion: number
   expiresAt: string | null
   enabled: boolean
   renderedYamlCiphertext: string
@@ -67,9 +77,8 @@ export interface ProfileRepository {
   decryptRenderedYaml(ciphertext: string): Promise<string>
   recordAccess(profileId: string, kind: 'success' | 'token_failure' | 'expired', bytes?: number): Promise<void>
   getAnalytics(ownerId: string): Promise<import('../shared/contracts').AnalyticsData>
-  getSettings(ownerId: string, fallbackDecoyUrl: string): Promise<SiteSettings>
+  getSettings(ownerId: string): Promise<SiteSettings>
   saveSettings(ownerId: string, settings: SiteSettings): Promise<void>
 }
 
 export type { CustomRuleInput, ProfileDetail, ProfileInput, ProfileSummary, SiteSettings, SubscriptionInput }
-

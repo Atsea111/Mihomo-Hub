@@ -10,25 +10,25 @@ V1 是单管理员自用的 Mihomo YAML 配置生成与链接管理服务，首�
 
 | 路由 | 用途 | 访问控制 |
 | --- | --- | --- |
-| `/` | 302 跳转至伪装页 | 公开 |
+| `/` | 默认项目主页；配置外部伪装地址后 302 跳转 | 公开、边缘限速 |
 | `/config` | 登录页 | 公开 |
 | `/config/links` | 配置链接列表与创建/编辑窗口 | 登录会话 |
 | `/config/analytics` | 配置下载统计 | 登录会话 |
 | `/config/settings` | 伪装地址和站点设置 | 登录会话 |
-| `/m/{slug}` | 返回生成后的 YAML | 可选 `?token=...`，并检查启用状态和到期时间 |
+| `/m/{slug}` | 返回生成后的 YAML | 边缘限速；可选 Token 保护，关闭后为公开链接 |
 
-管理表单固定为八组：配置文件名、备注、模板、一个或多个机场订阅、六位短码、可选 Token、永不过期/有效天数、个人规则。
+管理表单固定为八组：配置文件名、备注、模板、一个或多个机场订阅、短码、Token、永不过期/有效天数、个人规则。随机短码固定 6 位且查询 D1 查重，手动短码支持 5～32 位。
 
 `shared/reserved-paths.ts` 是当前 `/m/{slug}` 和未来根目录短链接的统一保留清单。系统路由与明显弱短码在前端随机生成、手动输入提示、服务端写入校验和公开读取四处共用同一判断，不能只依赖页面校验。
 
 ## 请求与数据流
 
 1. 浏览器用 Worker Secret `ADMIN_PASSWORD` 登录。
-2. Worker 返回 7 天有效的 HttpOnly、SameSite=Strict 签名 Cookie。
+2. Worker 在验证密码前原子占用单来源与全站登录名额，成功后返回 7 天有效的 HttpOnly、SameSite=Strict 签名 Cookie，并把会话摘要写入 D1。
 3. 创建或编辑配置时，Worker 校验输入，读取构建时发现的模板，并生成完整 YAML 快照。
 4. 订阅 URL、可回显 Token 和 YAML 快照使用 `APP_SECRET` 派生的 AES-GCM 密钥加密后写入 D1；Token 另存 HMAC 摘要用于公开链接验证。
 5. `/m/{slug}` 只读取已生成的加密快照，不在每次访问时重新拼接模板。模板升级不会无提示改变既有配置。
-6. 每次公开链接请求按 UTC 日期累计成功数、响应字节、Token 失败数和过期请求数。
+6. 公开链接先经过客户端与订阅专用全局 Cloudflare Rate Limiting bindings；主页使用独立全局预算。统计按配置和事件类别限速后，再经过全局成本上限，并按 UTC 日期累计。
 
 `APP_SECRET` 同时影响数据解密和签名验证。生产环境创建数据后必须备份并保持不变；遗失后，已有密文无法恢复。
 
@@ -41,12 +41,13 @@ V1 是单管理员自用的 Mihomo YAML 配置生成与链接管理服务，首�
 ## 数据模型与多用户预留
 
 - `users`：当前只预置 `local-admin`，保留角色字段。
-- `profiles`：每条配置都有 `owner_id`，短码、模板、Token、到期、状态和加密 YAML 快照在这里维护。
+- `profiles`：每条配置都有 `owner_id`，短码、模板、Token、凭据版本、到期、状态和加密 YAML 快照在这里维护。
 - `subscriptions`：按配置和顺序保存机场名称与加密 URL。
 - `custom_rules`：按配置和顺序保存个人规则。
 - `daily_stats`：配置链接的每日聚合统计。
 - `site_settings`：按所有者保存站点设置。
 - `login_attempts`：按 HMAC 化后的来源地址执行登录限速，不保存原始 IP。
+- `sessions`：保存不可逆会话摘要、密码版本和到期时间，支持退出撤销与密码轮换失效。
 
 所有管理查询都从会话取得 `owner_id`，因此以后增加正式用户登录时可以继续使用同一数据隔离模型。
 
@@ -63,8 +64,14 @@ V1 是单管理员自用的 Mihomo YAML 配置生成与链接管理服务，首�
 
 - 管理密码与应用密钥只放 Worker Secrets，本地仅放被 Git 忽略的 `.dev.vars`。
 - D1 `database_id` 是部署期绑定标识，不能由 Worker 运行时 Secret 建立绑定；Cloudflare Builds 从 `D1_DATABASE_ID` Build Secret 注入被忽略的临时部署配置。
-- 登录失败按来源限速；管理写操作校验同源请求。
-- 公开链接 Token 使用 HMAC 验证；无 Token、错误 Token和停用链接统一返回 404，减少信息泄露。
+- 登录在密码验证前原子占用名额，同时执行单来源、全站和 Cloudflare 边缘限速；管理写操作校验同源请求。
+- 公开链接 Token 使用 HMAC 验证，启用时至少 10 位且默认生成 32 位随机值。关闭 Token 后 5～32 位短码仍可编辑，但任何获得或猜到短码的人都可读取配置。旧凭据没有当前版本标记时无法公开读取或重新启用。
+- 所有管理 API 使用 `Cache-Control: no-store, private`；查询参数 Token 的 Workers invocation URL 日志默认关闭。
+- 登录先经过客户端和独立全局边缘限速，再执行原子 D1 单来源限速；任何边缘拒绝都不会写 D1，也不存在攻击者可触发的全局管理员锁定。
+- Cron Trigger 每 10 分钟分批清理过期登录限速记录，表的收敛不依赖管理员成功登录。
+- 明文开发访问默认只允许 loopback；Docker/LAN HTTP 必须通过本地环境变量显式开启，生产环境保持关闭。
+- 第三方规则 provider 固定到 Git commit，规则升级需要审核后显式更新模板。
+- 机场订阅只接受 HTTPS；生成模板默认 `allow-lan: false` 并绑定 `127.0.0.1`。
 - 过期链接在 Token 验证通过后返回 410。
 - YAML 响应使用 `Cache-Control: no-store, private` 和 `X-Robots-Tag: noindex, nofollow`。
 - Worker 部署 dry-run 已检查，本地 `.dev.vars` 不进入上传 bundle 或静态资源。
