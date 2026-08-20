@@ -1,0 +1,6 @@
+# Public template only. Keep credentials empty in the repository.
+# For local development, copy it to .dev.vars and fill the ignored copy.
+# Production values must be Cloudflare Worker Secrets, not plaintext vars.
+ADMIN_PASSWORD=
+APP_SECRET=
+DECOY_URL=https://www.cloudflare.com/

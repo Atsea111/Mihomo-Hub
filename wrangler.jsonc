@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mihomo-profile-hub",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-08-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "secrets": {
+    "required": ["ADMIN_PASSWORD", "APP_SECRET"]
+  },
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/api/*", "/m/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mihomo-hub",
+      // Local development uses Wrangler's local D1 storage. Production builds
+      // replace this placeholder from the D1_DATABASE_ID build variable.
+      "database_id": "local"
+    }
+  ],
+  "vars": {
+    "DECOY_URL": "https://www.cloudflare.com/"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

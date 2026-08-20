@@ -1,0 +1,348 @@
+# ==============================================================================
+# Mihomo Hub 多机场统一分流配置模板
+# 基础结构按 qichiyuhub/configdns.yaml 整理 ：https://github.com/qichiyuhub/rule
+# 地址数据库：https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo-lite/geosite
+# ==============================================================================
+#
+# 本文件由 Mihomo Hub 作为模板读取；机场订阅、机场策略组和个人规则
+# 会在创建或编辑配置链接时自动生成。
+#
+# 安全提醒：
+#   订阅地址包含私人 Token，不要把填写后的文件上传到公开仓库。
+# ==============================================================================
+
+
+# ==============================================================================
+# 机场订阅
+# ==============================================================================
+#
+# 参数说明：
+#   url：机场原始订阅地址，必须保留双引号。
+#   type：http 表示通过网络获取订阅。
+#   path：订阅缓存文件，每个机场必须使用不同路径。
+#   interval：自动更新间隔，单位秒；86400 = 24 小时。
+#   proxy：下载订阅时使用的出口，可填写节点名或策略组名。
+#   health-check：定期检测该订阅中的节点。
+#   override.additional-prefix：为不同机场节点增加前缀，避免同名冲突。
+#   exclude-filter：过滤“剩余流量、过期”等非节点项目。
+#
+proxy-providers:
+  # @mihomo-hub:providers:start
+  # 由 Mihomo Hub 根据订阅列表生成。
+  # @mihomo-hub:providers:end
+
+# ==============================================================================
+# 节点信息
+# ==============================================================================
+#
+# 这里只定义真正的出站节点。
+# “代理”不是节点类型，不能写成 type: 代理或用 type 指向策略组。
+# 机场订阅更新要在上方 provider 的 proxy 字段填写策略组名称。
+#
+proxies:
+  - {name: 直连, type: direct}
+
+
+# ==============================================================================
+# 全局配置
+# ==============================================================================
+#
+# 参数说明：
+#   mixed-port：HTTP 与 SOCKS5 混合端口。
+#   allow-lan：允许局域网设备使用代理。
+#   bind-address："*" 表示监听所有网卡。
+#   ipv6：是否处理 IPv6。
+#   unified-delay：统一不同协议的延迟计算方式。
+#   tcp-concurrent：并发建立 TCP 连接。
+#   log-level：日志级别，可选 silent/error/warning/info/debug。
+#   global-client-fingerprint：全局 TLS 指纹。
+#   keep-alive-idle / interval：TCP Keep-Alive 参数，单位秒。
+#   profile：保存策略选择和 Fake-IP 映射。
+#
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+ipv6: false
+unified-delay: true
+tcp-concurrent: true
+log-level: info
+keep-alive-idle: 600
+keep-alive-interval: 15
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+
+# ==============================================================================
+# 控制面板
+# ==============================================================================
+#
+# 使用 OpenClash、Nikki 或 Clash Verge Rev 时通常由客户端接管，因此默认注释。
+# 裸核运行并需要 Web 面板时再取消注释，同时务必设置强密码。
+#
+# external-controller: 0.0.0.0:9090
+# secret: ""
+# external-ui: ui
+# external-ui-name: zashboard
+# external-ui-url: "https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip"
+
+
+# ==============================================================================
+# 嗅探
+# ==============================================================================
+#
+# Fake-IP 模式下通常不依赖嗅探，但开启后可以补充识别部分仅提供目标 IP 的连接。
+# override-destination=true 表示使用嗅探得到的域名替换原目标。
+#
+sniffer:
+  enable: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+    - "Mijia Cloud"
+    - "+.push.apple.com"
+
+
+# ==============================================================================
+# 入站 TUN
+# ==============================================================================
+#
+# 参数说明：
+#   enable：是否在 YAML 内启用 TUN。
+#   stack：system / gvisor / mixed。
+#   dns-hijack：接管 53 端口的 UDP/TCP DNS。
+#   device：Nikki 混入配置时可指定为 nikki。
+#   auto-route / auto-redirect / auto-detect-interface：
+#     使用插件时一般由插件接管；仅裸核运行时改为 true。
+#
+tun:
+  enable: true
+  stack: mixed
+  # dns-hijack: ["any:53", "tcp://any:53"]
+  auto-route: true
+  auto-redirect: true
+  auto-detect-interface: true
+
+
+# ==============================================================================
+# DNS 模块
+# ==============================================================================
+#
+# 本区块按 configdns.yaml 的 DNS 防泄漏配置保留：
+#   default-nameserver：解析加密 DNS 自身域名。
+#   proxy-server-nameserver：专门解析机场节点服务器域名。
+#   direct-nameserver：直连流量使用的 DNS。
+#   nameserver 中的 #RULES：DNS 连接遵守下面的路由规则。
+#   fake-ip-filter：引用远程规则集，匹配域名返回真实 IP。
+#
+# respect-rules=true 时必须配置 proxy-server-nameserver。
+#
+dns:
+  enable: true
+  cache-algorithm: arc
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.0/16
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+    - "*"
+    - "+.lan"
+    - "+.local"
+    - "+.market.xiaomi.com"
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+
+# ==============================================================================
+# 出站策略
+# ==============================================================================
+#
+# 类型说明：
+#   select：在若干节点或策略组之间手动选择。
+#   url-test：定期测速，自动使用当前延迟较低的节点。
+#   include-all：包含全部静态节点及全部 proxy-provider 节点。
+#   use：[机场A] 表示只使用“机场A”这个 provider 中的节点。
+#   proxies：使用中括号列出可选择的节点或策略组。
+#   tolerance：测速差异小于该数值时不切换，避免节点频繁跳动。
+#   interval：重新测速的时间间隔，单位秒。
+#
+# 本区块采用紧凑 Flow Style：
+#   每个策略组占一行，proxies/use 使用中括号，便于整体查看和调整顺序。
+#
+# 机场 A、B、C：
+#   不再显示机场内部的手动节点列表，而是各自自动使用该机场最快节点。
+#   “🏢 机场切换”仍允许在三个机场、全部自动和直连之间手动切换。
+#
+# 地区：
+#   已移除香港、台湾、日本等地区的手动节点组，只保留地区自动测速组。
+#
+# “♻️ 自动选择”：
+#   同时用于日常全节点自动选择，以及机场 C 更新订阅。
+#
+proxy-groups:
+  # @mihomo-hub:provider-groups:start
+  # 由 Mihomo Hub 根据订阅列表生成。
+  # @mihomo-hub:provider-groups:end
+
+# 业务分流组；proxies 数组第一项为首次加载时的默认选择
+  - {name: "🌍 大陆外", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🇭🇰♻️ 香港自动", "🇹🇼♻️ 台湾自动", "🇸🇬♻️ 狮城自动", "🇯🇵♻️ 日本自动", "🇰🇷♻️ 韩国自动", "🇺🇲♻️ 美国自动", "📌♻️ 其他自动", "🌐 全部节点", REJECT]}
+  - {name: "🤖 AI", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🇭🇰♻️ 香港自动", "🇹🇼♻️ 台湾自动", "🇸🇬♻️ 狮城自动", "🇯🇵♻️ 日本自动", "🇰🇷♻️ 韩国自动", "🇺🇲♻️ 美国自动", "📌♻️ 其他自动", "🌐 全部节点", REJECT]}
+  - {name: "🎮 游戏", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🇭🇰♻️ 香港自动", "🇹🇼♻️ 台湾自动", "🇸🇬♻️ 狮城自动", "🇯🇵♻️ 日本自动", "🇰🇷♻️ 韩国自动", "🇺🇲♻️ 美国自动", "📌♻️ 其他自动", "🌐 全部节点", REJECT]}
+  - {name: "🇨🇳 国内", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🌐 全部节点", REJECT]}
+  - {name: "🛑 拦截", type: select, proxies: [直连, REJECT, "🏢 机场切换", "♻️ 自动选择"]}
+  - {name: "🍎 苹果服务", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🇭🇰♻️ 香港自动", "🇯🇵♻️ 日本自动", "🇺🇲♻️ 美国自动", "🌐 全部节点", REJECT]}
+  - {name: "🐟 漏网", type: select, proxies: [直连, "🏢 机场切换", "♻️ 自动选择", "🇭🇰♻️ 香港自动", "🇹🇼♻️ 台湾自动", "🇸🇬♻️ 狮城自动", "🇯🇵♻️ 日本自动", "🇰🇷♻️ 韩国自动", "🇺🇲♻️ 美国自动", "📌♻️ 其他自动", "🌐 全部节点", REJECT]}
+
+  # 全部节点
+  - {name: "♻️ 自动选择", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, filter: "^((?!(直连)).)*$"}
+  - {name: "🌐 全部节点", type: select, include-all: true}
+
+  # 地区自动选择
+  - {name: "🇭🇰♻️ 香港自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广港|香港|HK|Hong Kong|HongKong)"}
+  - {name: "🇹🇼♻️ 台湾自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广台|台湾|台灣|TW|Tai Wan|TaiWan|Taiwan)"}
+  - {name: "🇸🇬♻️ 狮城自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广新|新加坡|SG|坡|狮城|Singapore)"}
+  - {name: "🇯🇵♻️ 日本自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广日|日本|JP|川日|东京|大阪|泉日|埼玉|沪日|深日|Japan)"}
+  - {name: "🇰🇷♻️ 韩国自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广韩|韩国|韓國|KR|首尔|春川|Korea)"}
+  - {name: "🇺🇲♻️ 美国自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(广美|美国|美|US|纽约|波特兰|达拉斯|俄勒|凤凰城|费利蒙|硅谷|拉斯|洛杉|圣何塞|圣克拉|西雅|芝加|United States)"}
+  - {name: "📌♻️ 其他自动", type: url-test, include-all: true, url: "https://www.gstatic.com/generate_204", interval: 300, tolerance: 20, lazy: true, hidden: true, filter: "(?i)(波|柬|尼|也|克|比|尔|立|冰|秘|耳|利|埃|希|孟|芬|愛|澳|英|德|南|意|法|拿|墨|印|越|俄|瑞|智|荷|巴|沙|班|泰|烏|以|Australia|Konghwaguk)"}
+
+  
+
+# ==============================================================================
+# 规则匹配
+# ==============================================================================
+#
+# 规则从上到下匹配，命中后停止。
+# 自建网站和小众网站建议放在最上方的“个人规则区”。
+#
+rules:
+  # @mihomo-hub:custom-rules:start
+  # 暂无个人规则。
+  # @mihomo-hub:custom-rules:end
+  # 局域网与私有地址
+  - RULE-SET,private_ip,直连,no-resolve
+  - RULE-SET,private_domain,直连
+
+  # 广告与 Adobe
+  - RULE-SET,Reject-AD,🛑 拦截
+  - RULE-SET,Reject-Adobe,🛑 拦截
+
+  # AI
+  - RULE-SET,AI-Custom,🤖 AI
+  - RULE-SET,AI-Meta,🤖 AI
+
+  # 游戏
+  - RULE-SET,Game-Steam,🎮 游戏
+  - RULE-SET,Game-Epic,🎮 游戏
+  - RULE-SET,Game-Origin,🎮 游戏
+  - RULE-SET,Game-Sony,🎮 游戏
+  - RULE-SET,Game-Nintendo,🎮 游戏
+
+  # 苹果
+  - RULE-SET,Apple-Custom,🍎 苹果服务
+  - RULE-SET,Apple-Domain-Meta,🍎 苹果服务
+  - RULE-SET,Apple-IP-Meta,🍎 苹果服务,no-resolve
+
+  # 国内补充
+  - RULE-SET,CN-Download,🇨🇳 国内
+  - RULE-SET,CN-Google,🇨🇳 国内
+  - RULE-SET,CN-Steam,🇨🇳 国内
+  - RULE-SET,CN-Media,🇨🇳 国内
+  - RULE-SET,CN-NAS,🇨🇳 国内
+  - RULE-SET,CN-Minor,🇨🇳 国内
+  - RULE-SET,CN-LAN,🇨🇳 国内
+  - RULE-SET,CN-AI,🇨🇳 国内
+
+  # 大陆外
+  - RULE-SET,Global-Telegram-Domain,🌍 大陆外
+  - RULE-SET,Global-Telegram-IP,🌍 大陆外,no-resolve
+  - RULE-SET,Global-ProxyMedia,🌍 大陆外
+  - RULE-SET,Global-ForeignCommon,🌍 大陆外
+  - RULE-SET,Global-Check,🌍 大陆外
+  - RULE-SET,Global-LianduProxy,🌍 大陆外
+  - RULE-SET,Global-Custom,🌍 大陆外
+  - RULE-SET,Global-GeolocationNotCN,🌍 大陆外
+
+  # 中国大陆域名与 IP
+  - RULE-SET,CN-Domain-Meta,🇨🇳 国内
+  - RULE-SET,CN-IP-Meta,🇨🇳 国内,no-resolve
+  - GEOIP,CN,🇨🇳 国内,no-resolve
+
+  # 最终规则
+  - MATCH,🐟 漏网
+
+
+# ==============================================================================
+# 规则集
+# ==============================================================================
+#
+# 参数说明：
+#   type：http / file / inline。
+#   behavior：domain / ipcidr / classical。
+#   format：yaml / text / mrs。
+#   interval：规则更新间隔，单位秒。
+#
+# MRS 规则只能配合 domain 或 ipcidr。
+# 含 DOMAIN、IP-CIDR 等混合经典规则的 .list 使用 classical + text。
+#
+rule-anchor:
+  ip: &ip {type: http, interval: 86400, behavior: ipcidr, format: mrs}
+  domain: &domain {type: http, interval: 86400, behavior: domain, format: mrs}
+  class: &class {type: http, interval: 86400, behavior: classical, format: text}
+
+rule-providers:
+  # Fake-IP 与局域网
+  fakeipfilter_domain: {<<: *domain, url: "https://raw.githubusercontent.com/wwqgtxx/clash-rules/release/fakeip-filter.mrs"}
+  private_domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"}
+  private_ip: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs"}
+
+  # AI
+  AI-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/AI.list"}
+  AI-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs"}
+
+  # 大陆外
+  Global-Telegram-Domain: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/telegram.mrs"}
+  Global-Telegram-IP: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs"}
+  Global-ProxyMedia: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ProxyMedia.list"}
+  Global-ForeignCommon: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ForeignCommon.list"}
+  Global-Check: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/refs/heads/main/list/Check.list"}
+  Global-LianduProxy: {<<: *class, url: "https://raw.githubusercontent.com/liandu2024/clash/refs/heads/main/list/Proxy.list"}
+  Global-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/Global.list"}
+  Global-GeolocationNotCN: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs"}
+
+  # 游戏
+  Game-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Steam.list"}
+  Game-Epic: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Epic.list"}
+  Game-Origin: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Origin.list"}
+  Game-Sony: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Sony.list"}
+  Game-Nintendo: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/Nintendo.list"}
+
+  # 国内
+  CN-Download: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Download.list"}
+  CN-Google: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/GoogleCN.list"}
+  CN-Steam: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/Ruleset/SteamCN.list"}
+  CN-Media: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaMedia.list"}
+  CN-NAS: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaNas.list"}
+  CN-Minor: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaMinor.list"}
+  CN-LAN: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/LocalAreaNetwork.list"}
+  CN-AI: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/ChinaAI.list"}
+  CN-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"}
+  CN-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"}
+
+  # 广告与 Adobe
+  Reject-AD: {<<: *class, url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/BanAD.list"}
+  Reject-Adobe: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/Adobe.list"}
+
+  # 苹果
+  Apple-Custom: {<<: *class, url: "https://raw.githubusercontent.com/Atsea111/Clash/refs/heads/master/list/apple.list"}
+  Apple-Domain-Meta: {<<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/apple.mrs"}
+  Apple-IP-Meta: {<<: *ip, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo-lite/geoip/apple.mrs"}
