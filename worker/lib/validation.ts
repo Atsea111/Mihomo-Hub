@@ -48,6 +48,7 @@ const subscriptionSchema = z.object({
     .max(4096, '订阅地址不能超过 4096 个字符')
     .url('请输入有效的订阅地址')
     .refine((value) => new URL(value).protocol === 'https:', '订阅地址必须使用 HTTPS'),
+  updateProxy: z.string().trim().min(1, '请选择订阅更新方式').max(80, '订阅更新分流组名称过长').default('直连'),
 })
 
 const customRuleSchema = z

@@ -23,6 +23,7 @@ interface ProfileListRow extends ProfileRow {
 interface SubscriptionRow {
   name: string
   url_ciphertext: string
+  update_proxy: string
 }
 
 interface RuleRow {
@@ -100,7 +101,7 @@ export class D1ProfileRepository implements ProfileRepository {
     const [summary, subscriptionsResult, rulesResult] = await Promise.all([
       this.toSummary(row),
       this.db
-        .prepare('SELECT name, url_ciphertext FROM subscriptions WHERE profile_id = ? ORDER BY position ASC')
+        .prepare('SELECT name, url_ciphertext, update_proxy FROM subscriptions WHERE profile_id = ? ORDER BY position ASC')
         .bind(id)
         .all<SubscriptionRow>(),
       this.db
@@ -113,6 +114,7 @@ export class D1ProfileRepository implements ProfileRepository {
       (subscriptionsResult.results ?? []).map(async (subscription) => ({
         name: subscription.name,
         url: await decryptText(this.appSecret, subscription.url_ciphertext),
+        updateProxy: subscription.update_proxy,
       })),
     )
     const customRules: CustomRuleInput[] = (rulesResult.results ?? []).map((rule) => ({
@@ -176,8 +178,8 @@ export class D1ProfileRepository implements ProfileRepository {
     input.subscriptions.forEach((subscription, position) => {
       statements.push(
         this.db
-          .prepare('INSERT INTO subscriptions (id, profile_id, name, url_ciphertext, position) VALUES (?, ?, ?, ?, ?)')
-          .bind(crypto.randomUUID(), id, subscription.name, encryptedUrls[position], position),
+          .prepare('INSERT INTO subscriptions (id, profile_id, name, url_ciphertext, update_proxy, position) VALUES (?, ?, ?, ?, ?, ?)')
+          .bind(crypto.randomUUID(), id, subscription.name, encryptedUrls[position], subscription.updateProxy, position),
       )
     })
     input.customRules.forEach((rule, position) => {
@@ -240,8 +242,8 @@ export class D1ProfileRepository implements ProfileRepository {
     input.subscriptions.forEach((subscription, position) => {
       statements.push(
         this.db
-          .prepare('INSERT INTO subscriptions (id, profile_id, name, url_ciphertext, position) VALUES (?, ?, ?, ?, ?)')
-          .bind(crypto.randomUUID(), id, subscription.name, encryptedUrls[position], position),
+          .prepare('INSERT INTO subscriptions (id, profile_id, name, url_ciphertext, update_proxy, position) VALUES (?, ?, ?, ?, ?, ?)')
+          .bind(crypto.randomUUID(), id, subscription.name, encryptedUrls[position], subscription.updateProxy, position),
       )
     })
     input.customRules.forEach((rule, position) => {

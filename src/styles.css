@@ -217,11 +217,17 @@ label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 680; }
 .path-input > span { flex: 0 1 auto; overflow: hidden; color: #7a7e86; font-family: ui-monospace, monospace; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .path-input input { width: 110px; flex: 0 0 auto; font-family: ui-monospace, monospace; }
 .token-input { gap: 8px; }
-.two-column { display: grid; grid-template-columns: .7fr 1.3fr; gap: 10px; }
 .repeat-list { display: grid; gap: 8px; margin-bottom: 8px; }
-.repeat-card { padding: 10px; border: 1px solid rgba(60, 60, 67, .1); border-radius: 11px; background: rgba(246, 246, 248, .76); }
-.repeat-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 12px; }
-.repeat-card label { color: #767a82; font-size: 11px; }
+.subscription-table { margin-bottom: 8px; padding: 10px; border: 1px solid rgba(60, 60, 67, .1); border-radius: 11px; background: rgba(246, 246, 248, .76); }
+.subscription-table-head, .subscription-row { display: grid; grid-template-columns: 28px minmax(90px, .65fr) minmax(150px, 1.35fr) minmax(120px, .8fr) 36px; gap: 8px; }
+.subscription-table-head { padding: 0 0 7px; color: #767a82; font-size: 10px; line-height: 1.4; }
+.subscription-rows { display: grid; }
+.subscription-row { min-width: 0; align-items: start; }
+.subscription-row + .subscription-row { margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(60, 60, 67, .1); }
+.subscription-index { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; margin-top: 9px; border-radius: 7px; color: #5f646d; background: rgba(120, 120, 128, .12); font-size: 11px; font-weight: 700; }
+.subscription-cell { min-width: 0; }
+.subscription-delete { margin-top: 3px; }
+.subscription-delete-spacer { width: 36px; height: 36px; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px; border: 1px solid rgba(60, 60, 67, .11); border-radius: 12px; background: rgba(246, 246, 248, .78); }
 .switch-row span { display: grid; gap: 3px; }
 .switch-row small { color: #8b8f97; font-weight: 400; }
@@ -241,7 +247,17 @@ label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 680; }
 .motion-message { opacity: 1; transform: translateY(0); transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out); }
 .days-input { display: flex; width: 180px; align-items: center; gap: 8px; margin-top: 10px; }
 .days-input span { color: #777b83; font-size: 13px; }
-.rule-row { display: grid; grid-template-columns: 160px 1fr 180px 36px; gap: 7px; }
+.rule-row { position: relative; display: grid; min-width: 0; grid-template-columns: 28px 142px minmax(0, 1fr) 155px 36px; align-items: start; gap: 7px; }
+.rule-drag-handle { display: inline-flex; width: 28px; height: 36px; align-items: center; justify-content: center; margin-top: 3px; padding: 0; border: 0; border-radius: 9px; color: #8a8e96; background: transparent; cursor: grab; touch-action: none; user-select: none; transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out); }
+.rule-drag-handle:active { color: var(--ink); background: rgba(118, 118, 128, .1); cursor: grabbing; transform: scale(.94); }
+.rule-row.is-dragging { z-index: 2; opacity: .92; filter: drop-shadow(0 10px 14px rgba(20, 22, 26, .14)); will-change: transform; }
+.rule-row.is-dragging .rule-drag-handle { color: var(--blue); background: rgba(0, 113, 227, .1); cursor: grabbing; }
+.rule-row.is-drop-before::before, .rule-row.is-drop-after::after { position: absolute; right: 0; left: 0; height: 2px; border-radius: 999px; background: var(--blue); box-shadow: 0 0 0 2px rgba(0, 113, 227, .1); content: ""; pointer-events: none; }
+.rule-row.is-drop-before::before { top: -5px; }
+.rule-row.is-drop-after::after { bottom: -5px; }
+@media (hover: hover) and (pointer: fine) {
+  .rule-drag-handle:hover { color: #555a63; background: rgba(118, 118, 128, .08); }
+}
 .form-disclosure { overflow: hidden; margin-top: 12px; border: 1px solid rgba(60, 60, 67, .12); border-radius: 14px; background: rgba(255, 255, 255, .72); }
 .disclosure-trigger { display: grid; width: 100%; grid-template-columns: 22px 1fr 20px; align-items: center; gap: 9px; padding: 13px 14px; border: 0; background: transparent; cursor: pointer; text-align: left; transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out); }
 .disclosure-trigger:active { transform: scale(.985); }
@@ -436,12 +452,23 @@ label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 680; }
   .form-section { padding: 16px 0; }
   .form-section header > div { display: grid; gap: 2px; }
   .form-section header p { text-align: left; }
-  .two-column { grid-template-columns: 1fr; }
+  .subscription-table { padding: 10px; }
+  .subscription-table-head { display: none; }
+  .subscription-row { grid-template-areas: "index name delete" ". url ." ". update ."; grid-template-columns: 28px minmax(0, 1fr) 36px; row-gap: 8px; }
+  .subscription-index { grid-area: index; }
+  .subscription-name { grid-area: name; }
+  .subscription-url { grid-area: url; }
+  .subscription-update-proxy { grid-area: update; }
+  .subscription-delete, .subscription-delete-spacer { grid-area: delete; }
   .path-input { align-items: stretch; flex-wrap: wrap; }
   .path-input > span { width: 100%; }
   .path-input input { flex: 1; }
-  .rule-row { grid-template-columns: 1fr; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
-  .rule-row .icon-button { position: static; width: 100%; }
+  .rule-row { grid-template-areas: "handle type delete" ". value ." ". policy ."; grid-template-columns: 28px minmax(0, 1fr) 36px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+  .rule-drag-handle { grid-area: handle; }
+  .rule-row > select:first-of-type { grid-area: type; }
+  .rule-row > input { grid-area: value; }
+  .rule-row > select:last-of-type { grid-area: policy; }
+  .rule-row > .icon-button { position: static; width: 36px; grid-area: delete; }
   .public-header, .public-footer { padding: 0 18px; }
   .public-header-note { display: none; }
   .home-footer, .home-hero { width: min(100% - 30px, 1180px); }

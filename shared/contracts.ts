@@ -13,6 +13,7 @@ export type ProfileStatus = 'active' | 'expired' | 'disabled'
 export interface SubscriptionInput {
   name: string
   url: string
+  updateProxy: string
 }
 
 export interface CustomRuleInput {

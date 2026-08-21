@@ -25,13 +25,14 @@ function renderProviders(subscriptions: SubscriptionInput[]): string {
   return subscriptions
     .map((subscription, index) => {
       const fileNumber = String(index + 1).padStart(2, '0')
+      const updateProxy = subscription.updateProxy === '直连' ? '直连' : quote(subscription.updateProxy)
       return [
         `  ${quote(subscription.name)}:`,
         `    url: ${quote(subscription.url)}`,
         '    type: http',
         `    path: ./proxy_providers/provider_${fileNumber}.yaml`,
         '    interval: 86400',
-        '    proxy: 直连',
+        `    proxy: ${updateProxy}`,
         '    health-check:',
         '      enable: true',
         '      url: https://www.gstatic.com/generate_204',
@@ -87,7 +88,7 @@ function validateGeneratedYaml(
   }
 
   const data = document.toJS() as {
-    'proxy-providers'?: Record<string, unknown>
+    'proxy-providers'?: Record<string, { proxy?: string }>
     'proxy-groups'?: Array<{ name?: string; use?: string[] }>
     rules?: string[]
   }
@@ -96,7 +97,9 @@ function validateGeneratedYaml(
 
   const groups = data['proxy-groups'] ?? []
   for (const subscription of subscriptions) {
-    if (!(subscription.name in providers)) throw new Error(`机场 ${subscription.name} 未写入 proxy-providers`)
+    const provider = providers[subscription.name]
+    if (!provider) throw new Error(`机场 ${subscription.name} 未写入 proxy-providers`)
+    if (provider.proxy !== subscription.updateProxy) throw new Error(`机场 ${subscription.name} 的订阅更新方式生成失败`)
     const group = groups.find((candidate) => candidate.name === `🏢 ${subscription.name}`)
     if (!group?.use?.includes(subscription.name)) throw new Error(`机场 ${subscription.name} 的策略组引用不正确`)
   }
@@ -115,6 +118,12 @@ export function generateConfig({ template, subscriptions, customRules }: Generat
     ...template.policies,
     ...subscriptions.map((subscription) => `🏢 ${subscription.name}`),
   ])
+  const allowedUpdateProxies = new Set(template.policies.filter((policy) => policy !== 'REJECT'))
+  for (const subscription of subscriptions) {
+    if (!allowedUpdateProxies.has(subscription.updateProxy)) {
+      throw new Error(`模板中不存在订阅更新分流组：${subscription.updateProxy}`)
+    }
+  }
   for (const rule of customRules) {
     if (!allowedPolicies.has(rule.policy)) throw new Error(`模板中不存在分流策略：${rule.policy}`)
   }
@@ -129,4 +138,3 @@ export function generateConfig({ template, subscriptions, customRules }: Generat
   validateGeneratedYaml(output, subscriptions, customRules)
   return output
 }
-

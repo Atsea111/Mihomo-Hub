@@ -18,6 +18,7 @@ describe('profile validation', () => {
   it('accepts the baseline profile and normalizes a yaml suffix', () => {
     const result = profileInputSchema.parse({ ...validInput, configName: '家庭配置.yaml' })
     expect(result.configName).toBe('家庭配置')
+    expect(result.subscriptions[0]?.updateProxy).toBe('直连')
   })
 
   it('requires at least 10 characters when Token protection is enabled', () => {
@@ -55,7 +56,7 @@ describe('profile validation', () => {
   it('rejects duplicate subscription names', () => {
     expect(profileInputSchema.safeParse({
       ...validInput,
-      subscriptions: [validInput.subscriptions[0], { name: '机场1', url: 'https://two.example/sub' }],
+      subscriptions: [validInput.subscriptions[0], { name: '机场1', url: 'https://two.example/sub', updateProxy: '直连' }],
     }).success).toBe(false)
   })
 

@@ -10,7 +10,7 @@
 
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![GitHub Stars](https://img.shields.io/github/stars/Atsea111/Mihomo-Hub?style=flat&logo=github)](https://github.com/Atsea111/Mihomo-Hub/stargazers)
-[![Tests](https://img.shields.io/badge/tests-28%20passing-16845b)](https://github.com/Atsea111/Mihomo-Hub)
+[![Tests](https://img.shields.io/badge/tests-29%20passing-16845b)](https://github.com/Atsea111/Mihomo-Hub)
 
 </div>
 
@@ -36,6 +36,7 @@ Mihomo Hub 用于把一个或多个机场订阅组合成统一的 Mihomo YAML �
 - [x] 随机 6 位短码自动查重，手动短码支持 5～32 位
 - [x] 系统路由与高风险弱短码黑名单（随机和手动输入双重校验）
 - [x] 一个配置组合 1～10 个机场订阅
+- [x] 每个机场可选择直连或模板分流组更新订阅
 - [x] 自动生成 `proxy-providers` 和机场策略组
 - [x] 可选 Token 访问保护；至少 10 位，默认随机生成 32 位
 - [x] 永不过期或按天自动到期
@@ -153,7 +154,7 @@ npm run dev
 2. 在“设置”中填写站点名称；伪装地址留空会显示项目主页，填写外部地址才会跳转。GitHub 地址固定为本项目源码常量。
 3. 进入“链接”，点击“创建链接”。
 4. 填写 YAML 文件名和备注，选择配置模板。
-5. 填写机场名称与 HTTPS 订阅 URL；需要时点击“添加订阅”组合多个机场。
+5. 填写机场名称与 HTTPS 订阅 URL；更新方式默认直连，需要代理下载时可选择模板中的分流组。点击“添加订阅”可以组合多个机场。
 6. 使用自动查重的随机 6 位短码，或手动填写 5～32 位短码。
 7. Token 开启时至少填写 10 个字符，建议提高长度和复杂度。关闭 Token 代表创建公开链接，短码仍可手动编辑。然后设置有效天数和个人分流规则。
 8. 保存后点击配置卡片中的地址即可复制完整 URL，再把它添加到 Mihomo 客户端的配置订阅中。
