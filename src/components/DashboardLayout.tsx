@@ -42,9 +42,29 @@ export function DashboardLayout({ children, onLogout }: DashboardLayoutProps) {
     document.title = `${title} · ${settings.siteTitle}`
   }, [settings.siteTitle, title])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [mobileOpen])
+
   return (
     <div className="dashboard-shell">
-      {mobileOpen && <button className="sidebar-backdrop" aria-label="关闭导航" onClick={() => setMobileOpen(false)} />}
+      <button
+        className={`sidebar-backdrop ${mobileOpen ? 'is-visible' : ''}`}
+        aria-label="关闭导航"
+        aria-hidden={!mobileOpen}
+        tabIndex={mobileOpen ? 0 : -1}
+        onClick={() => setMobileOpen(false)}
+      />
       <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-head">
           <a className="brand" href="/" aria-label="返回主域名首页">
@@ -83,7 +103,7 @@ export function DashboardLayout({ children, onLogout }: DashboardLayoutProps) {
 
       <div className="dashboard-main">
         <header className="dashboard-header">
-          <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)}><Menu size={19} /></button>
+          <button className="icon-button mobile-menu" aria-label="打开导航" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={19} /></button>
           <FileSliders size={18} />
           <ChevronRight size={15} className="header-chevron" />
           <strong>{title}</strong>

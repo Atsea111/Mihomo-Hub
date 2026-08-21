@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, LoaderCircle, LockKeyhole, Route } from 'lucide-react'
+import { ArrowRight, LoaderCircle, LockKeyhole, Route, ShieldCheck } from 'lucide-react'
 import { ApiRequestError, api } from '../lib/api'
 
 interface LoginPageProps {
@@ -40,8 +40,12 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
           <div className="login-icon"><LockKeyhole size={20} /></div>
           <div>
             <p className="eyebrow">ADMIN CONSOLE</p>
-            <h1 id="login-title">登录</h1>
-            <p className="muted">请输入站点密码以管理配置链接</p>
+            <h1 id="login-title">进入管理后台</h1>
+            <p className="muted">验证站点密码后，管理配置链接与访问策略。</p>
+          </div>
+          <div className="login-trust">
+            <ShieldCheck size={17} />
+            <span><strong>私有管理入口</strong><small>密码由 Cloudflare Secret 验证</small></span>
           </div>
           <form onSubmit={submit}>
             <label htmlFor="password">站点密码</label>
@@ -69,4 +73,3 @@ export function LoginPage({ onLoggedIn }: LoginPageProps) {
     </div>
   )
 }
-

@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  AlertTriangle,
   Check,
   Copy,
   Download,
@@ -150,7 +151,9 @@ export function LinksPage() {
         </div>
       </div>
 
-      {error && <div className="page-alert">{error}<button onClick={() => setError('')}>关闭</button></div>}
+      <span className="sr-only" aria-live="polite">{copiedId ? '配置链接已复制' : ''}</span>
+
+      {error && <div className="page-alert motion-message" role="alert"><span><AlertTriangle size={16} />{error}</span><button onClick={() => setError('')}>关闭</button></div>}
 
       {loading ? (
         <div className="profile-grid">{[1, 2, 3].map((item) => <div className="profile-card skeleton" key={item} />)}</div>
@@ -174,9 +177,12 @@ export function LinksPage() {
                 <span className={`status-badge status-${profile.status}`}>{statusLabels[profile.status]}</span>
               </div>
 
-              <button className="profile-url" onClick={() => void copy(profile)} title="复制完整链接（Token 只在复制内容中显示）">
+              <button className="profile-url" data-copied={copiedId === profile.id} aria-label={copiedId === profile.id ? '配置链接已复制' : '复制完整配置链接'} onClick={() => void copy(profile)} title="复制完整链接（Token 只在复制内容中显示）">
                 <code>{profileDisplayUrl(profile)}</code>
-                {copiedId === profile.id ? <Check size={16} /> : <Copy size={16} />}
+                <span className="copy-indicator" aria-hidden="true">
+                  <Copy className="copy-icon copy-icon-default" size={16} />
+                  <Check className="copy-icon copy-icon-success" size={16} />
+                </span>
               </button>
 
               <div className="profile-tags">

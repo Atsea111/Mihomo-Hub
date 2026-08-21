@@ -36,7 +36,7 @@ export function HomePage() {
               <Link className="button button-primary hero-primary" to="/config">进入管理后台 <ArrowRight size={17} /></Link>
               <a className="button button-secondary" href={PROJECT_URL} target="_blank" rel="noreferrer"><GitHubIcon size={17} /> 查看源代码</a>
             </div>
-            <div className="hero-meta"><span><Cloud size={15} /> Cloudflare Workers</span><span><Braces size={15} /> Open Source</span><span><ShieldCheck size={15} /> Encrypted Storage</span></div>
+            <div className="hero-meta"><span><Cloud size={15} /> Cloudflare Workers</span><span><Braces size={15} /> 开源部署</span><span><ShieldCheck size={15} /> 加密存储</span></div>
           </div>
 
           <div className="hero-visual" aria-label="Mihomo Hub 配置管理界面示意图">

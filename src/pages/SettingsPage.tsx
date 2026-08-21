@@ -1,4 +1,4 @@
-import { ExternalLink, LoaderCircle, Save, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, ExternalLink, LoaderCircle, Save, ShieldCheck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { SiteSettings } from '../../shared/contracts'
 import { ApiRequestError, api } from '../lib/api'
@@ -40,8 +40,8 @@ export function SettingsPage() {
       {loading ? <div className="center-loading"><LoaderCircle className="spin" /> 正在读取设置…</div> : (
         <form className="panel settings-form" onSubmit={submit}>
           <header className="panel-header"><div><h2>基础设置</h2><p>伪装地址留空时显示 Mihomo Hub 项目主页。</p></div></header>
-          {error && <div className="form-error form-error-block">{error}</div>}
-          {message && <div className="form-success">{message}</div>}
+          {error && <div className="form-error form-error-block motion-message" role="alert"><AlertTriangle size={17} /><span>{error}</span></div>}
+          {message && <div className="form-success motion-message" role="status"><ShieldCheck size={17} /><span>{message}</span></div>}
           <div className="settings-field">
             <label htmlFor="site-title">站点名称</label>
             <input id="site-title" maxLength={50} value={settings.siteTitle} onChange={(event) => setSettings({ ...settings, siteTitle: event.target.value })} />

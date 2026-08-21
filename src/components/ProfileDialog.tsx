@@ -1,17 +1,20 @@
 import {
   CalendarClock,
+  AlertTriangle,
   ChevronDown,
   FileText,
   KeyRound,
+  LayoutTemplate,
   Link2,
   LoaderCircle,
+  MessageSquareText,
   Plus,
   RefreshCw,
   Route,
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { RULE_TYPES, type CustomRuleInput, type ProfileDetail, type ProfileInput, type SubscriptionInput, type TemplateInfo } from '../../shared/contracts'
 import { reservedPathReason } from '../../shared/reserved-paths'
 import { ApiRequestError, api } from '../lib/api'
@@ -60,6 +63,29 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
   const [details, setDetails] = useState<Record<string, string[]>>({})
   const [saving, setSaving] = useState(false)
   const [randomizing, setRandomizing] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<number | null>(null)
+
+  const requestClose = useCallback((complete: () => void = onClose) => {
+    if (closeTimer.current !== null) return
+    setClosing(true)
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null
+      complete()
+    }, 160)
+  }, [onClose])
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current)
+  }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') requestClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [requestClose])
 
   useEffect(() => {
     setForm(profile ? inputFromProfile(profile) : blankInput(templates))
@@ -128,7 +154,7 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
     try {
       if (profile) await api.updateProfile(profile.id, form)
       else await api.createProfile(form)
-      onSaved()
+      requestClose(onSaved)
     } catch (caught) {
       if (caught instanceof ApiRequestError) {
         setError(caught.message)
@@ -144,37 +170,34 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
   const detailMessages = Object.values(details).flat()
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title">
+    <div className={`modal-backdrop ${closing ? 'is-closing' : ''}`} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
+      <section className="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" aria-busy={saving}>
         <header className="dialog-header">
           <div>
             <p className="eyebrow">CONFIGURATION PROFILE</p>
             <h2 id="profile-dialog-title">{profile ? '编辑配置链接' : '创建配置链接'}</h2>
             <p className="muted">填写订阅信息，生成可直接导入 Mihomo 的 YAML 地址。</p>
           </div>
-          <button className="icon-button" type="button" aria-label="关闭" onClick={onClose}><X size={19} /></button>
+          <button className="icon-button" type="button" aria-label="关闭" onClick={() => requestClose()}><X size={19} /></button>
         </header>
 
         <form onSubmit={submit}>
           <div className="dialog-body">
-            <FormSection number="1" title="配置文件名" description="用于后台显示和 YAML 响应文件名。" icon={<FileText size={18} />}>
-              <label>文件名<span className="required">*</span></label>
+            <FormSection title="配置文件名" description="用于后台显示和 YAML 响应文件名" icon={<FileText size={17} />} htmlFor="config-name" required>
               <div className="suffix-input">
-                <input aria-invalid={Boolean(details.configName)} value={form.configName} maxLength={80} placeholder="例如：home" onChange={(event) => setForm({ ...form, configName: event.target.value })} />
+                <input id="config-name" aria-invalid={Boolean(details.configName)} value={form.configName} maxLength={80} placeholder="例如：home" onChange={(event) => setForm({ ...form, configName: event.target.value })} />
                 <span>.yaml</span>
               </div>
               {details.configName?.[0] && <small className="field-warning" role="alert">{details.configName[0]}</small>}
             </FormSection>
 
-            <FormSection number="2" title="备注" description="仅供后台查找和区分，不会写入配置文件。" icon={<FileText size={18} />}>
-              <label>备注</label>
-              <textarea rows={2} maxLength={200} value={form.remark} placeholder="例如：家里 OpenWrt 使用" onChange={(event) => setForm({ ...form, remark: event.target.value })} />
+            <FormSection title="备注" description="仅供后台查找和区分，不会写入配置" icon={<MessageSquareText size={17} />} htmlFor="profile-remark">
+              <textarea id="profile-remark" rows={2} maxLength={200} value={form.remark} placeholder="例如：家里 OpenWrt 使用" onChange={(event) => setForm({ ...form, remark: event.target.value })} />
               <small className="field-counter">{form.remark.length}/200</small>
             </FormSection>
 
-            <FormSection number="3" title="配置模板" description="仓库模板更新不会自动改变已经生成的配置。" icon={<ChevronDown size={18} />}>
-              <label>模板<span className="required">*</span></label>
-              <select aria-invalid={Boolean(details.templateId)} value={form.templateId} onChange={(event) => setForm({ ...form, templateId: event.target.value })}>
+            <FormSection title="配置模板" description="已生成的配置不会跟随仓库模板自动变化" icon={<LayoutTemplate size={17} />} htmlFor="profile-template" required>
+              <select id="profile-template" aria-invalid={Boolean(details.templateId)} value={form.templateId} onChange={(event) => setForm({ ...form, templateId: event.target.value })}>
                 {templates.map((candidate) => (
                   <option key={candidate.id} value={candidate.id} disabled={!candidate.compatible}>
                     {candidate.name}{candidate.compatible ? '' : '（缺少生成标记）'}
@@ -184,7 +207,16 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
               {details.templateId?.[0] && <small className="field-warning" role="alert">{details.templateId[0]}</small>}
             </FormSection>
 
-            <FormSection number="4" title="机场订阅" description="默认一组，最多添加 10 个机场；名称不能重复。" icon={<Link2 size={18} />}>
+            <FormSection title="配置短码" description="随机生成 6 位；手动填写支持 5～32 位" icon={<Route size={17} />} htmlFor="profile-slug" required>
+              <div className="path-input">
+                <span>{window.location.origin}/m/</span>
+                <input id="profile-slug" aria-invalid={Boolean(slugWarning || details.slug)} aria-describedby={slugWarning || details.slug ? 'slug-warning' : undefined} value={form.slug} minLength={5} maxLength={32} pattern="[a-z0-9]{5,32}" onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9]/gu, '').slice(0, 32) })} />
+                <button className="icon-button" disabled={randomizing} type="button" aria-label="生成未使用的随机短码" title="生成未使用的随机短码" onClick={() => void replaceWithRandomSlug()}><RefreshCw className={randomizing ? 'spin' : undefined} size={17} /></button>
+              </div>
+              {(slugWarning || details.slug?.[0]) && <small id="slug-warning" className="field-warning" role="alert">{slugWarning || details.slug?.[0]}</small>}
+            </FormSection>
+
+            <FormSection title="机场订阅" description="最多添加 10 个机场，名称不能重复" icon={<Link2 size={17} />}>
               <div className="repeat-list">
                 {form.subscriptions.map((subscription, index) => (
                   <div className="repeat-card" key={index}>
@@ -217,52 +249,58 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
               </button>
             </FormSection>
 
-            <FormSection number="5" title="配置短码" description="随机生成 6 位且自动避开已用短码；手动填写支持 5～32 位。" icon={<Route size={18} />}>
-              <label>配置链接<span className="required">*</span></label>
-              <div className="path-input">
-                <span>{window.location.origin}/m/</span>
-                <input aria-invalid={Boolean(slugWarning || details.slug)} aria-describedby={slugWarning || details.slug ? 'slug-warning' : undefined} value={form.slug} minLength={5} maxLength={32} pattern="[a-z0-9]{5,32}" onChange={(event) => setForm({ ...form, slug: event.target.value.toLowerCase().replace(/[^a-z0-9]/gu, '').slice(0, 32) })} />
-                <button className="icon-button" disabled={randomizing} type="button" title="生成未使用的随机短码" onClick={() => void replaceWithRandomSlug()}><RefreshCw className={randomizing ? 'spin' : undefined} size={17} /></button>
-              </div>
-              {(slugWarning || details.slug?.[0]) && <small id="slug-warning" className="field-warning" role="alert">{slugWarning || details.slug?.[0]}</small>}
-            </FormSection>
-
-            <FormSection number="6" title="Token 访问保护" description="默认开启；只有携带正确 Token 的地址才能获取 YAML。" icon={<KeyRound size={18} />}>
+            <DisclosureSection
+              title="访问保护与到期时间"
+              description={`${form.tokenEnabled ? 'Token 已开启' : '公开访问'} · ${form.expirationMode === 'never' ? '永不过期' : `${form.expirationDays ?? 30} 天后到期`}`}
+              icon={<KeyRound size={17} />}
+              forceOpen={Boolean(details.token || details.expirationDays)}
+            >
               <label className="switch-row">
-                <span><strong>启用 Token 保护</strong><small>推荐保持开启；修改 Token 后旧地址立即失效</small></span>
-                <input type="checkbox" checked={form.tokenEnabled} onChange={(event) => {
-                  const enabled = event.target.checked
-                  setForm((current) => ({ ...current, tokenEnabled: enabled, token: enabled && !current.token ? randomToken() : current.token }))
-                }} />
+                <span><strong>启用 Token 保护</strong><small>只有携带正确 Token 的地址才能获取 YAML</small></span>
+                <span className="switch-control">
+                  <input type="checkbox" checked={form.tokenEnabled} onChange={(event) => {
+                    const enabled = event.target.checked
+                    setForm((current) => ({ ...current, tokenEnabled: enabled, token: enabled && !current.token ? randomToken() : current.token }))
+                  }} />
+                  <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
+                </span>
               </label>
-              {!form.tokenEnabled && <div className="security-notice" role="note">关闭 Token 后，任何获得或猜到短码的人都可以直接下载此配置。</div>}
+              {!form.tokenEnabled && <div className="security-notice motion-message" role="note"><AlertTriangle size={16} /><span>关闭后，任何获得或猜到短码的人都能下载此配置。</span></div>}
               <div className="token-input">
-                <input disabled={!form.tokenEnabled} aria-invalid={Boolean(details.token)} value={form.token} minLength={10} placeholder="至少 10 个字符" onChange={(event) => setForm({ ...form, token: event.target.value })} />
-                <button className="button button-secondary" disabled={!form.tokenEnabled} type="button" onClick={() => setForm({ ...form, token: randomToken() })}><RefreshCw size={15} /> 随机</button>
+                <input disabled={!form.tokenEnabled} aria-label="访问 Token" aria-invalid={Boolean(details.token)} value={form.token} minLength={10} placeholder="至少 10 个字符" onChange={(event) => setForm({ ...form, token: event.target.value })} />
+                <button className="icon-button" disabled={!form.tokenEnabled} type="button" aria-label="随机生成 Token" title="随机生成 Token" onClick={() => setForm({ ...form, token: randomToken() })}><RefreshCw size={16} /></button>
               </div>
               {details.token?.[0] && <small className="field-warning" role="alert">{details.token[0]}</small>}
-              {form.tokenEnabled && <small className="security-tip">为了安全，建议使用更长并增加字母、数字和符号的复杂度；具体内容由你决定。</small>}
-            </FormSection>
+              {form.tokenEnabled && <small className="security-tip motion-message">至少 10 位；建议混合字母、数字和符号，复杂度由你决定。</small>}
 
-            <FormSection number="7" title="到期时间" description="到期后停止返回 YAML，后台数据和统计仍然保留。" icon={<CalendarClock size={18} />}>
-              <div className="radio-grid">
-                <label className={`radio-card ${form.expirationMode === 'never' ? 'selected' : ''}`}>
-                  <input type="radio" name="expiration" checked={form.expirationMode === 'never'} onChange={() => setForm({ ...form, expirationMode: 'never' })} />
-                  <span><strong>永不过期</strong><small>适合长期使用的设备</small></span>
-                </label>
-                <label className={`radio-card ${form.expirationMode === 'days' ? 'selected' : ''}`}>
-                  <input type="radio" name="expiration" checked={form.expirationMode === 'days'} onChange={() => setForm({ ...form, expirationMode: 'days' })} />
-                  <span><strong>指定有效天数</strong><small>从本次保存时间开始计算</small></span>
-                </label>
+              <div className="disclosure-divider" />
+
+              <div className="compact-field-heading">
+                <label htmlFor="expiration-mode"><CalendarClock size={15} />到期时间</label>
+                <small>到期后停止返回 YAML，后台数据和统计仍保留</small>
               </div>
-              <div className="days-input">
-                <input aria-invalid={Boolean(details.expirationDays)} type="number" min={1} max={3650} disabled={form.expirationMode !== 'days'} value={form.expirationDays ?? 30} onChange={(event) => setForm({ ...form, expirationDays: Number(event.target.value) })} />
-                <span>天</span>
+              <div className="expiry-row">
+                <select id="expiration-mode" value={form.expirationMode} onChange={(event) => setForm({ ...form, expirationMode: event.target.value as ProfileInput['expirationMode'] })}>
+                  <option value="never">永不过期</option>
+                  <option value="days">指定有效天数</option>
+                </select>
+                {form.expirationMode === 'days' && (
+                  <div className="days-input motion-message">
+                    <input aria-label="有效天数" aria-invalid={Boolean(details.expirationDays)} type="number" min={1} max={3650} value={form.expirationDays ?? 30} onChange={(event) => setForm({ ...form, expirationDays: Number(event.target.value) })} />
+                    <span>天</span>
+                  </div>
+                )}
               </div>
+              <small className="field-help">{form.expirationMode === 'never' ? '适合长期使用的设备' : '从本次保存时间开始计算'}</small>
               {details.expirationDays?.[0] && <small className="field-warning" role="alert">{details.expirationDays[0]}</small>}
-            </FormSection>
+            </DisclosureSection>
 
-            <FormSection number="8" title="个人规则" description="按顺序插入 rules 顶部；IP 规则自动附加 no-resolve。" icon={<Route size={18} />}>
+            <DisclosureSection
+              title="个人规则"
+              description={`${form.customRules.length} 条规则 · 按顺序插入 rules 顶部`}
+              icon={<Route size={17} />}
+              forceOpen={Object.keys(details).some((key) => key.startsWith('customRules'))}
+            >
               <div className="repeat-list">
                 {form.customRules.map((rule, index) => (
                   <div className="rule-row" key={index}>
@@ -280,18 +318,19 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
               <button className="button button-secondary" type="button" disabled={form.customRules.length >= 100} onClick={() => setForm({ ...form, customRules: [...form.customRules, { type: 'DOMAIN-SUFFIX', value: '', policy: defaultPolicy }] })}>
                 <Plus size={16} /> 添加个人规则
               </button>
-            </FormSection>
+              <small className="field-help">IP 规则会自动附加 no-resolve。</small>
+            </DisclosureSection>
           </div>
 
           <footer className="dialog-footer">
             {error && (
-              <div className="dialog-footer-error" role="alert">
-                <strong>{error}</strong>
-                {detailMessages.length > 0 && <span>{detailMessages[0]}{detailMessages.length > 1 ? `，另有 ${detailMessages.length - 1} 项错误` : ''}</span>}
+              <div className="dialog-footer-error motion-message" role="alert">
+                <AlertTriangle size={16} />
+                <span><strong>{error}</strong>{detailMessages.length > 0 && <small>{detailMessages[0]}{detailMessages.length > 1 ? `，另有 ${detailMessages.length - 1} 项错误` : ''}</small>}</span>
               </div>
             )}
             <div className="dialog-footer-actions">
-              <button className="button button-secondary" type="button" onClick={onClose}>取消</button>
+              <button className="button button-secondary" type="button" onClick={() => requestClose()}>取消</button>
               <button className="button button-primary" type="submit" disabled={saving}>
                 {saving && <LoaderCircle className="spin" size={16} />}{profile ? '保存并重新生成' : '创建配置链接'}
               </button>
@@ -303,15 +342,42 @@ export function ProfileDialog({ profile, templates, onClose, onSaved }: ProfileD
   )
 }
 
-function FormSection({ number, title, description, icon, children }: { number: string; title: string; description: string; icon: ReactNode; children: ReactNode }) {
+function FormSection({ title, description, icon, htmlFor, required = false, children }: { title: string; description: string; icon: ReactNode; htmlFor?: string; required?: boolean; children: ReactNode }) {
   return (
     <section className="form-section">
       <header>
-        <span className="section-number">{number}</span>
         <span className="section-icon">{icon}</span>
-        <div><h3>{title}</h3><p>{description}</p></div>
+        <div>
+          {htmlFor
+            ? <label className="section-title" htmlFor={htmlFor}>{title}{required && <span className="required">*</span>}</label>
+            : <h3 className="section-title">{title}</h3>}
+          <p>{description}</p>
+        </div>
       </header>
       <div className="section-fields">{children}</div>
+    </section>
+  )
+}
+
+function DisclosureSection({ title, description, icon, forceOpen = false, children }: { title: string; description: string; icon: ReactNode; forceOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (forceOpen) setOpen(true)
+  }, [forceOpen])
+
+  return (
+    <section className="form-disclosure" data-open={open}>
+      <button className="disclosure-trigger" type="button" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <span className="disclosure-icon">{icon}</span>
+        <span><strong>{title}</strong><small>{description}</small></span>
+        <ChevronDown className="disclosure-chevron" size={17} />
+      </button>
+      <div className="disclosure-content" aria-hidden={!open} inert={!open}>
+        <div className="disclosure-content-clip">
+          <div className="disclosure-fields">{children}</div>
+        </div>
+      </div>
     </section>
   )
 }
