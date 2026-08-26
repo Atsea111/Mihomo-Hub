@@ -44,7 +44,7 @@ Mihomo Hub 用于把一个或多个机场订阅组合成统一的 Mihomo YAML �
 - [x] 模板目录自动发现与模板兼容性检查
 - [x] YAML 下载次数、响应字节、Token 失败和过期请求统计
 - [x] 订阅 URL、访问 Token 和 YAML 快照 AES-GCM 加密存储
-- [x] 根域名项目主页、可选伪装跳转和固定 GitHub Star 按钮
+- [x] 根域名项目主页、可选伪装跳转
 - [x] Cloudflare 原生登录、主页、订阅和分组统计限速；Cron 自动清理临时登录记录
 - [x] HTTPS-only 机场订阅与仅本机监听的安全模板默认值
 - [x] 桌面端与移动端响应式管理界面
