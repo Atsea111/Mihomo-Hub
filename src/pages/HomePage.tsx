@@ -1,4 +1,19 @@
-import { ArrowRight, Braces, Cloud, FileCode2, Layers3, Link2, Route, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  BarChart3,
+  Braces,
+  Cloud,
+  FileCode2,
+  FileSliders,
+  KeyRound,
+  Layers3,
+  LayoutTemplate,
+  Link2,
+  RefreshCw,
+  Route,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { PROJECT_URL } from '../../shared/site-config'
@@ -7,8 +22,14 @@ import { ProjectGitHubButton } from '../components/ProjectGitHubButton'
 
 const features = [
   { icon: Layers3, title: '多订阅整合', text: '把多个机场订阅组合进同一份 Mihomo 配置，并保留清晰的机场前缀。' },
-  { icon: Link2, title: '配置链接管理', text: '创建独立短码，按需启用 Token 和到期时间，随时停用或重新生成。' },
-  { icon: ShieldCheck, title: '隐私优先', text: '订阅地址、访问 Token 和 YAML 快照加密写入 Cloudflare D1。' },
+  { icon: RefreshCw, title: '灵活更新订阅', text: '每个机场都能选择直连或指定分流组，适配不同的订阅更新环境。' },
+  { icon: FileCode2, title: '自动生成配置', text: '根据订阅与模板生成 proxy-providers、机场策略组和完整 YAML。' },
+  { icon: Link2, title: '配置链接管理', text: '用独立短码发布配置，并可随时编辑、停用或重新生成链接。' },
+  { icon: KeyRound, title: '访问与到期控制', text: '按需启用 Token 保护，并设置永久有效或按天自动到期。' },
+  { icon: FileSliders, title: '个人分流规则', text: '添加域名、关键词、IPv4 与 IPv6 规则，拖动即可调整优先级。' },
+  { icon: LayoutTemplate, title: '模板驱动', text: '自动发现兼容模板；已生成的配置使用快照，不受模板更新影响。' },
+  { icon: BarChart3, title: '访问统计', text: '查看配置下载次数、响应流量、Token 失败和过期请求数据。' },
+  { icon: ShieldCheck, title: '加密持久化', text: '订阅地址、访问 Token 和 YAML 快照均加密写入 Cloudflare D1。' },
 ]
 
 export function HomePage() {
